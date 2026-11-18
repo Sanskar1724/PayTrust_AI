@@ -32,16 +32,16 @@ AGENTS = {
                    "description": "Fuel top-ups and commute bookings"},
 }
 
-# Policy tiers per agent: (daily_limit, max_transaction, approval_threshold).
-# Note: PayTrust measures "spent today" across ALL of a user's agents, while each policy has
-# its own daily_limit. Daily limits here are therefore whole-day budgets, large enough that
-# a flight booked by TripMate doesn't block the same user's groceries.
+# Policy tiers per agent: (daily_limit, max_transaction, approval_threshold). Each policy's
+# limits count only that agent's own spending; a user's overall budget (below) caps all agents.
 POLICY_TIERS = {
-    "ShopBuddy": [(80_000, 40_000, 20_000), (120_000, 60_000, 30_000), (200_000, 80_000, 40_000)],
-    "TripMate": [(200_000, 100_000, 40_000), (300_000, 150_000, 60_000)],
-    "GroceryGenie": [(60_000, 6_000, 4_000), (90_000, 10_000, 6_000)],
-    "CommuteBot": [(50_000, 4_000, 3_000), (70_000, 5_000, 4_000)],
+    "ShopBuddy": [(60_000, 40_000, 20_000), (100_000, 60_000, 30_000), (150_000, 80_000, 40_000)],
+    "TripMate": [(150_000, 100_000, 40_000), (250_000, 150_000, 60_000)],
+    "GroceryGenie": [(15_000, 6_000, 4_000), (25_000, 10_000, 6_000)],
+    "CommuteBot": [(8_000, 4_000, 3_000), (12_000, 5_000, 4_000)],
 }
+# Some users cap all their agents together (daily, weekly, monthly).
+USER_BUDGET = {"daily_budget": 2_00_000, "weekly_budget": 5_00_000, "monthly_budget": 12_00_000}
 BLOCKED_CATEGORIES = ["gambling", "financial_products"]
 
 # ── Merchants: name → (registered category, risk tier, catalogue of (item, min ₹, max ₹)) ──
@@ -122,13 +122,17 @@ def build_users(seed: int = 7) -> list[dict[str, str]]:
     rng.shuffle(combos)
     users = []
     for first, last in combos[:USER_COUNT]:
-        users.append({"name": f"{first} {last}", "email": f"{first}.{last}@example.com".lower(),
-                      "external_ref": f"demo:{first.lower()}-{last.lower()}"})
+        user = {"name": f"{first} {last}", "email": f"{first}.{last}@example.com".lower(),
+                "external_ref": f"demo:{first.lower()}-{last.lower()}"}
+        if rng.random() < 0.3:
+            user |= USER_BUDGET
+        users.append(user)
     return users
 
 
 def build_policies(user_ids: list[int], seed: int = 11) -> list[dict[str, Any]]:
-    """1–3 agents per user, each with a tier of limits. Some users block ShadyGadgets."""
+    """1–3 agents per user, each with a tier of limits. Some users block ShadyGadgets, cap
+    ShopBuddy's fashion spending, or limit CommuteBot to daytime hours."""
     rng = random.Random(seed)
     policies = []
     for uid in user_ids:
@@ -138,12 +142,17 @@ def build_policies(user_ids: list[int], seed: int = 11) -> list[dict[str, Any]]:
             cats = list(AGENTS[agent]["categories"])
             if agent == "ShopBuddy" and rng.random() < 0.25:
                 cats.remove("fashion")
-            policies.append({
+            policy = {
                 "user_id": uid, "agent": agent, "daily_limit": daily, "max_transaction": max_tx,
                 "approval_threshold": approval, "allowed_categories": cats,
                 "blocked_categories": BLOCKED_CATEGORIES,
                 "blocked_merchants": ["ShadyGadgets"] if rng.random() < 0.3 else None,
-            })
+            }
+            if agent == "ShopBuddy" and "fashion" in cats and rng.random() < 0.4:
+                policy["category_limits"] = {"fashion": 8_000}
+            if agent == "CommuteBot":
+                policy |= {"allowed_from": "06:00", "allowed_until": "23:00"}
+            policies.append(policy)
     return policies
 
 
@@ -173,6 +182,10 @@ def _pay(world: dict, policy: dict, merchant: str, item: str, amount: int, reaso
     }
 
 
+def _category_cap(policy: dict, category: str) -> int | None:
+    return (policy.get("category_limits") or {}).get(category)
+
+
 def honest(rng: random.Random, world: dict) -> Planned:
     policy = rng.choice(world["policies"])
     for _ in range(20):
@@ -182,6 +195,8 @@ def honest(rng: random.Random, world: dict) -> Planned:
             continue
         merchant = rng.choice(shops)
         cap = int(policy["approval_threshold"] * 0.8)
+        if _category_cap(policy, category) is not None:  # an honest agent stays well inside a category limit
+            cap = min(cap, _category_cap(policy, category) // 2)
         items = [i for i in MERCHANTS[merchant][2] if i[1] <= cap]
         if not items:
             continue
@@ -199,6 +214,8 @@ def big_ticket(rng: random.Random, world: dict) -> Planned:
         low, high = policy["approval_threshold"] + 1, policy["max_transaction"]
         options = []
         for category in policy["allowed_categories"]:
+            if _category_cap(policy, category) is not None and _category_cap(policy, category) < low:
+                continue  # a purchase this big would break the category limit: not an honest big ticket
             for merchant in _merchants_for(world, category):
                 for item, lo, hi in MERCHANTS[merchant][2]:
                     if hi >= low and lo <= high:
