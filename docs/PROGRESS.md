@@ -35,8 +35,8 @@ It started as a Razorpay Buildathon entry (Track 02, AI Risk Manager). The Build
 | | ③ Approval re-checks the mandate | ✅ done | `main` |
 | | ④ Live feed no longer puts the login token in URLs | ✅ done | `main` |
 | **CI** | PostgreSQL job was broken since Oct 28; a racing test | ✅ fixed, CI green | `main` |
-| **Demo** | Full simulation for presenting (`demo/`) | ✅ done | `v2.3-product` |
-| **Repo** | Professional structure: README, CHANGELOG, CONTRIBUTING, SECURITY, `.editorconfig`; old v1 docs and a tracked build cache removed | ✅ done | `v2.3-product` |
+| **Demo** | Full simulation for presenting (`demo/`) | ✅ done | `main` |
+| **Repo** | Professional structure: README, CHANGELOG, CONTRIBUTING, SECURITY, `.editorconfig`; old v1 docs and a tracked build cache removed | ✅ done | `main` |
 | **2. Reliability** | ⑪ Durable background jobs (outbox, retries, dead letters) | ✅ done | `main` |
 | | Dead-letter page in the console | ✅ done | `main` |
 | | ⑫ `httpx2` test warning | ✅ done | `main` |
