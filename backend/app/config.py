@@ -20,7 +20,7 @@ class Settings(BaseSettings):
 
     # ── App ──
     APP_NAME: str = "PayTrust AI"
-    APP_VERSION: str = "2.0.0"
+    APP_VERSION: str = "2.3.0"
     ENVIRONMENT: Literal["development", "test", "staging", "production"] = "development"
     LOG_LEVEL: str = "INFO"
     LOG_JSON: bool = False

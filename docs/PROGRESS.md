@@ -2,7 +2,7 @@
 
 A plain-language record of what has been changed in PayTrust, why, and what comes next. Updated at the end of every phase.
 
-*Last updated: 2026-11-18 · current work: tidying the repository structure; then ⑤ and ⑥ (need your keys)*
+*Last updated: 2026-11-28 · next: ⑤ approval by the real user and ⑥ real money flow (need your keys), then Phase 4*
 
 ---
 
@@ -35,7 +35,8 @@ It started as a Razorpay Buildathon entry (Track 02, AI Risk Manager). The Build
 | | ③ Approval re-checks the mandate | ✅ done | `main` |
 | | ④ Live feed no longer puts the login token in URLs | ✅ done | `main` |
 | **CI** | PostgreSQL job was broken since Oct 28; a racing test | ✅ fixed, CI green | `main` |
-| **Demo** | Full simulation for presenting (`demo/`) | ✅ done | branch `demo-simulation` |
+| **Demo** | Full simulation for presenting (`demo/`) | ✅ done | `v2.3-product` |
+| **Repo** | Professional structure: README, CHANGELOG, CONTRIBUTING, SECURITY, `.editorconfig`; old v1 docs and a tracked build cache removed | ✅ done | `v2.3-product` |
 | **2. Reliability** | ⑪ Durable background jobs (outbox, retries, dead letters) | ✅ done | `main` |
 | | Dead-letter page in the console | ✅ done | `main` |
 | | ⑫ `httpx2` test warning | ✅ done | `main` |

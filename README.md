@@ -34,18 +34,37 @@ flowchart LR
 
 * **Deterministic.** Policy and risk rules decide. The LLM only explains and can never approve money movement.
 * **Evidence for everything.** Each decision stores its violations, scored risk factors, counterfactual costs and an audit trail.
-* **Safe under load.** A payer's payments are serialized in one transaction, so parallel requests can't jointly exceed a daily limit. Retries are idempotent.
+* **Safe under load.** A payer's payments are serialized in one transaction, so parallel requests can't jointly exceed a limit. Retries are idempotent.
+* **Nothing is lost.** Orders, AI notes and agent callbacks are durable jobs, written with the decision and retried until they succeed (or land in a dead-letter queue).
 
 ## What's inside
 
 | | |
 |---|---|
 | **Agent API** | `POST /v1/payments` with a per-agent API key. Returns the decision, reasons, risk factors and simulated counterfactuals. |
+| **Python SDK + MCP server** | `pip install paytrust`: `pt.authorize(...)` with safe retries, waiting for approval and callback verification. `paytrust-mcp` lets any MCP-capable agent ask PayTrust before paying. See [sdk/python](sdk/python/README.md). |
+| **Policies** | Per agent and user: daily / weekly / monthly limits, max per payment, approval threshold, allowed and blocked categories and merchants, per-category and per-merchant daily limits, time windows (hours and weekdays). An optional overall budget per user caps all of their agents. Every change is a numbered version, and each payment records the version that decided it. |
 | **Approvals** | ASK_USER payments wait in an inbox (reserving their budget) until a reviewer approves or rejects them, or they expire. The agent is notified through a signed callback. |
 | **Operator console** | React app: live dashboard, payments with full evidence, approvals, playground, policy editor, agents & keys, audit log, team roles. |
 | **Agent Arena** | Simulated honest and malicious agents (runaway loop, budget drain, prompt injection, stolen key) send real traffic through the API. A scorecard shows attacks caught, honest payments blocked, and latency. |
 | **ML model** | Advisory fraud model trained on IEEE-CIS (590k real transactions), with a threshold tool showing precision, recall and simulated cost. |
+| **Background jobs** | Transactional outbox for Razorpay orders, AI explanations and agent callbacks: retries with backoff, leases, a dead-letter queue and a console page to retry failed jobs. |
 | **Operations** | PostgreSQL + Alembic, Redis rate limits and live feed, Prometheus `/metrics`, `/health` and `/ready`, structured logs with request ids, one Docker image. |
+| **Demo environment** | One command starts PayTrust with 40 dummy users, AI agents shopping live, a stand-in payment gateway and a 10-scene guided story. See [demo](demo/README.md). |
+
+## Status
+
+Version **2.3.0**. Full plan and details: [docs/PROGRESS.md](docs/PROGRESS.md).
+
+| Area | Status |
+|---|---|
+| Security hardening (merchant spoofing, callback SSRF, approval re-checks, live-feed tickets) | ✅ done |
+| Reliability (durable background jobs, dead-letter queue) | ✅ done |
+| Richer policies (per-agent limits, user budgets, weekly/monthly, category/merchant limits, time windows, policy history) | ✅ done |
+| Python SDK + MCP server | ✅ done |
+| Approval by the paying user (signed link + email) | ⏳ next |
+| Real money flow with Razorpay test mode (PAID / FAILED / REFUNDED via webhooks) | ⏳ next |
+| Multi-tenant workspaces, ML trained on reviewer decisions | 🗓️ planned |
 
 ## Run it locally
 
@@ -78,7 +97,8 @@ docker compose up --build     # → http://localhost:8000 (console + API on one 
 1. **Playground** → *Large purchase* → ASK USER → approve it in **Approvals**.
 2. **Playground** → *Mislabelled*: the agent says "electronics", but the merchant is a registered gambling site → DENY.
 3. **Agent Arena** → *Mixed traffic* → watch the live scorecard.
-4. Call the API as an agent: create a key in **Agents & keys**, then
+4. Or run the full demo: `.venv\Scripts\python demo\run_demo.py --open`, then `demo\story.py` in a second terminal.
+5. Call the API as an agent: create a key in **Agents & keys**, then
 
 ```bash
 curl -X POST http://localhost:8000/v1/payments \
@@ -89,37 +109,46 @@ curl -X POST http://localhost:8000/v1/payments \
 ## Test
 
 ```bash
-cd backend && pytest                                 # 80 tests: engines, API, concurrency, approvals, Arena
+cd backend && pytest                                 # engines, API, concurrency, approvals, jobs, SDK integration
 TEST_DATABASE_URL=postgresql+psycopg://... pytest   # the same suite against PostgreSQL
+cd sdk/python && pytest                              # SDK + MCP server
 cd frontend && npm run build                         # type-check + production build
+python demo/story.py --auto                          # 30 end-to-end checks against a running demo
 ```
 
-CI runs the backend suite on SQLite and PostgreSQL, checks that migrations match the models, builds the frontend, and smoke-tests the Docker image.
+CI runs the backend suite on SQLite and PostgreSQL, checks that migrations match the models, tests the SDK and MCP server, builds the frontend, and smoke-tests the Docker image.
 
 ## Project layout
 
 ```
-backend/            FastAPI service
-  app/domain/       pure decision engines — policy, risk, decision, counterfactuals
-  app/services/     evaluation pipeline, approvals, AI, Razorpay, events, rate limits
-  app/api/routes/   HTTP endpoints
-  app/arena/        Agent Arena personas + runner
-  alembic/          database migrations
+backend/              FastAPI service
+  app/domain/         pure decision engines: policy, risk, decision, counterfactuals
+  app/services/       evaluation pipeline, approvals, background jobs, AI, Razorpay, events, rate limits
+  app/api/routes/     HTTP endpoints
+  app/arena/          Agent Arena personas + runner
+  alembic/            database migrations
   tests/
-frontend/           React + TypeScript + Tailwind operator console
-ml/                 offline IEEE-CIS training and evaluation scripts
-docs/               architecture, API guide, deployment
+frontend/             React + TypeScript + Tailwind operator console
+sdk/python/           Python SDK + MCP server for agents (paytrust, paytrust-mcp)
+demo/                 self-contained demo environment (runs the product, never changes it)
+ml/                   offline IEEE-CIS training and evaluation scripts
+docker/               container entrypoint (Dockerfile and docker-compose.yml are at the root)
+docs/                 architecture, agent API guide, deployment, progress
+.github/workflows/    CI
 ```
 
 ## Docs
 
 * [Architecture & decision rules](docs/ARCHITECTURE.md)
-* [Agent integration guide](docs/API.md)
+* [Agent integration guide](docs/API.md) and the [Python SDK + MCP server](sdk/python/README.md)
 * [Deployment](docs/DEPLOYMENT.md)
+* [Demo environment](demo/README.md)
+* [Progress and plan](docs/PROGRESS.md) · [Changelog](CHANGELOG.md)
+* [Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md)
 
 ## Author
 
-**Sanskar** — [@Sanskar1724](https://github.com/Sanskar1724). Built for the Razorpay Buildathon, Track 02: AI Risk Manager.
+**Sanskar** ([@Sanskar1724](https://github.com/Sanskar1724)). Started at the Razorpay Buildathon (Track 02: AI Risk Manager); now being built into a product.
 
 ## License
 

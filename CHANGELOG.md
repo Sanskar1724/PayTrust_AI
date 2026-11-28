@@ -1,0 +1,51 @@
+# Changelog
+
+All notable changes to PayTrust. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/). The plain-language plan and status live in [docs/PROGRESS.md](docs/PROGRESS.md).
+
+## [2.3.0] - 2026-11-18
+
+### Added
+- **Richer policies.** Optional weekly and monthly limits per agent; per-category and per-merchant daily limits (a category limit follows the merchant's *registered* category, so relabelling a purchase can't dodge it); time windows (hours and weekdays in `SPEND_TIMEZONE`, overnight windows supported).
+- **User budget.** An optional overall daily / weekly / monthly cap across all of a user's agents (`PATCH /v1/users/{id}`).
+- **Policy history.** Every policy change is a numbered version; each payment records the version that decided it (`GET /v1/policies/{user_id}/{agent_id}/versions`).
+- **Console** screens for all of the above: policy editor sections, version history with plain-language diffs, user budgets, and a spend breakdown in payment evidence.
+- **Python SDK** (`sdk/python`, package `paytrust`): `authorize`, `get`, `wait_for_resolution`, callback verification, safe retries, typed errors.
+- **MCP server** (`paytrust-mcp`): `authorize_payment`, `get_payment_status`, `wait_for_approval` for MCP-capable agents.
+- **Demo environment** (`demo/`): one command starts PayTrust with dummy data, live agent traffic, a stand-in payment gateway and a 10-scene guided story with 30 automatic checks.
+- `CONTRIBUTING.md`, `SECURITY.md`, `.editorconfig`, this changelog.
+
+### Changed
+- A policy's limits count only **that agent's** spending. Before, one agent's purchase could use up another agent's daily limit for the same user.
+- Risk scoring counts the new limit and budget violations.
+
+### Removed
+- The v1-era business documents in `docs/business/` (outdated; to be rewritten).
+
+## [2.2.0] - 2026-11-09
+
+### Added
+- **Durable background jobs.** Razorpay orders, AI explanations and agent callbacks are written to a `jobs` table in the same transaction as the decision, run by a worker with retries, backoff, leases and a dead-letter queue. `python -m app.cli worker` runs workers separately.
+- **Background jobs** console page and `GET /v1/jobs`, `POST /v1/jobs/{id}/retry`.
+
+### Fixed
+- Approving a payment that had just expired never notified the agent.
+- Retrying a dead order job did nothing; a successful retry now replaces the error and notifies the agent.
+- CI's PostgreSQL job could not run the `alembic` command (`prepend_sys_path`); a racing worker test.
+
+## [2.1.0] - 2026-11-04
+
+### Security
+- Merchant allow and block lists match the merchant's **registered** name; a mismatched name is a high-risk factor and is never auto-allowed.
+- Callback URLs can no longer reach localhost, private networks or cloud metadata (checked on submit and before every delivery, with IP pinning; redirects not followed).
+- Approval re-checks the agent, its API key, the user, the merchant and the current policy.
+- The live feed opens with a 60-second, stream-only ticket instead of the session token.
+
+## [2.0.0] - 2026-10-28
+
+### Added
+- Rebuild as a FastAPI service and React operator console: policy, risk and decision engines; approvals; per-agent API keys; operator roles; Agent Arena; PostgreSQL, Redis, Prometheus; one Docker image.
+
+[2.3.0]: https://github.com/Sanskar1724/PayTrust_AI/compare/2b685e0...main
+[2.2.0]: https://github.com/Sanskar1724/PayTrust_AI/compare/2b685e0...a43190b
+[2.1.0]: https://github.com/Sanskar1724/PayTrust_AI/compare/25dc36d...2b685e0
+[2.0.0]: https://github.com/Sanskar1724/PayTrust_AI/commit/25dc36d
