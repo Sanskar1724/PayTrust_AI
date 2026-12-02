@@ -2,6 +2,11 @@
 
 All notable changes to PayTrust. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/). The plain-language plan and status live in [docs/PROGRESS.md](docs/PROGRESS.md).
 
+## [Unreleased]
+
+### Added
+- **Approval by the paying user.** When a payment needs a person's OK, the user gets an email with a signed link to a page where they approve or reject it. The link works for that one payment only, until its approval expires; the token never appears in a URL a server logs; approving runs the same mandate re-check as an operator review. New settings: `PUBLIC_BASE_URL`, `EMAIL_BACKEND` (`console` | `resend` | `disabled`), `RESEND_API_KEY`, `EMAIL_FROM`. New endpoints: `GET /approve`, `POST /v1/approval-links/inspect`, `POST /v1/approval-links/decide`.
+
 ## [2.3.0] - 2026-11-18
 
 ### Added

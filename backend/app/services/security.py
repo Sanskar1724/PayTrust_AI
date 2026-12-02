@@ -1,10 +1,10 @@
-"""Credentials: operator passwords (bcrypt), operator sessions (JWT), agent API keys."""
+"""Credentials: operator passwords (bcrypt), operator sessions (JWT), approval links, agent API keys."""
 from __future__ import annotations
 
 import hashlib
 import hmac
 import secrets
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import bcrypt
 import jwt
@@ -32,10 +32,10 @@ def verify_password(password: str, password_hash: str) -> bool:
 
 # ── Operator sessions ──
 
-def _encode(typ: str, operator_id: int, lifetime: timedelta, **claims) -> str:
-    now = utcnow()
+def _encode(typ: str, subject: int | str, lifetime: timedelta, now: datetime | None = None, **claims) -> str:
+    now = now or utcnow()
     payload = {
-        "sub": str(operator_id),
+        "sub": str(subject),
         "iat": int(now.timestamp()),
         "exp": int((now + lifetime).timestamp()),
         "typ": typ,
@@ -71,6 +71,19 @@ def create_stream_ticket(operator_id: int) -> str:
 
 def decode_stream_ticket(ticket: str) -> dict | None:
     return _decode(ticket, "stream")
+
+
+# ── Approval links (emailed to the paying user) ──
+# Good for exactly one payment, only until its approval expires, and only for approve / reject.
+# A link stops working once the payment is decided, because only pending payments can be reviewed.
+
+def create_approval_token(request_id: str, payment_id: int, issued_at: datetime, expires_at: datetime) -> str:
+    """Deterministic for one payment (issued at its creation), so a retried email is byte-identical."""
+    return _encode("approval", request_id, expires_at - issued_at, now=issued_at, pid=payment_id)
+
+
+def decode_approval_token(token: str) -> dict | None:
+    return _decode(token, "approval")
 
 
 # ── Agent API keys: pt_<8-char prefix>_<secret> ──

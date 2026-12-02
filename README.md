@@ -44,7 +44,7 @@ flowchart LR
 | **Agent API** | `POST /v1/payments` with a per-agent API key. Returns the decision, reasons, risk factors and simulated counterfactuals. |
 | **Python SDK + MCP server** | `pip install paytrust`: `pt.authorize(...)` with safe retries, waiting for approval and callback verification. `paytrust-mcp` lets any MCP-capable agent ask PayTrust before paying. See [sdk/python](sdk/python/README.md). |
 | **Policies** | Per agent and user: daily / weekly / monthly limits, max per payment, approval threshold, allowed and blocked categories and merchants, per-category and per-merchant daily limits, time windows (hours and weekdays). An optional overall budget per user caps all of their agents. Every change is a numbered version, and each payment records the version that decided it. |
-| **Approvals** | ASK_USER payments wait in an inbox (reserving their budget) until a reviewer approves or rejects them, or they expire. The agent is notified through a signed callback. |
+| **Approvals** | ASK_USER payments wait (reserving their budget) until someone decides or they expire. The paying user gets an email with a signed one-payment link to approve or reject; reviewers can also decide in the console. The agent is notified through a signed callback. |
 | **Operator console** | React app: live dashboard, payments with full evidence, approvals, playground, policy editor, agents & keys, audit log, team roles. |
 | **Agent Arena** | Simulated honest and malicious agents (runaway loop, budget drain, prompt injection, stolen key) send real traffic through the API. A scorecard shows attacks caught, honest payments blocked, and latency. |
 | **ML model** | Advisory fraud model trained on IEEE-CIS (590k real transactions), with a threshold tool showing precision, recall and simulated cost. |
@@ -62,7 +62,7 @@ Version **2.3.0**. Full plan and details: [docs/PROGRESS.md](docs/PROGRESS.md).
 | Reliability (durable background jobs, dead-letter queue) | ✅ done |
 | Richer policies (per-agent limits, user budgets, weekly/monthly, category/merchant limits, time windows, policy history) | ✅ done |
 | Python SDK + MCP server | ✅ done |
-| Approval by the paying user (signed link + email) | ⏳ next |
+| Approval by the paying user (signed link + email) | ✅ built and tested; real email delivery needs a free Resend key |
 | Real money flow with Razorpay test mode (PAID / FAILED / REFUNDED via webhooks) | ⏳ next |
 | Multi-tenant workspaces, ML trained on reviewer decisions | 🗓️ planned |
 

@@ -5,6 +5,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
@@ -95,8 +96,26 @@ class Settings(BaseSettings):
     JOB_CONCURRENCY: int = 4
     JOBS_WORKER_IN_APP: bool = True     # false: run workers separately (`python -m app.cli worker`)
 
+    # ── Approval by the paying user (signed link by email) ──
+    # Links in emails point here: the address where people reach this PayTrust (https in production).
+    PUBLIC_BASE_URL: str = "http://127.0.0.1:8000"
+    # console: write the email to the log (development) · resend: send it (RESEND_API_KEY) · disabled: no emails.
+    # Not set + ENVIRONMENT=production → disabled (see the validator below).
+    EMAIL_BACKEND: Literal["console", "resend", "disabled"] = "console"
+    RESEND_API_KEY: str | None = None
+    # Without a verified domain, Resend only delivers from onboarding@resend.dev to your own address.
+    EMAIL_FROM: str = "PayTrust <onboarding@resend.dev>"
+
     # ── Agent Arena ──
     ARENA_BASE_URL: str = "http://127.0.0.1:8000"
+
+    @model_validator(mode="after")
+    def _no_console_email_by_default_in_production(self) -> Settings:
+        # console is the development default; a production deploy that never configured email
+        # (e.g. one upgraded from 2.3) starts with emails off instead of refusing to start.
+        if self.ENVIRONMENT == "production" and "EMAIL_BACKEND" not in self.model_fields_set:
+            self.EMAIL_BACKEND = "disabled"
+        return self
 
     @property
     def is_sqlite(self) -> bool:
@@ -123,6 +142,12 @@ class Settings(BaseSettings):
             problems.append("CALLBACK_ALLOW_PRIVATE_NETWORKS must be false (agents could reach internal services)")
         if self.RAZORPAY_MODE != "simulated" and not self.RAZORPAY_WEBHOOK_SECRET:
             problems.append("RAZORPAY_WEBHOOK_SECRET required when Razorpay is enabled")
+        if self.EMAIL_BACKEND == "console":
+            problems.append("EMAIL_BACKEND=console writes approval links to the log; use resend or disabled")
+        if self.EMAIL_BACKEND == "resend" and not self.RESEND_API_KEY:
+            problems.append("RESEND_API_KEY required for EMAIL_BACKEND=resend")
+        if self.EMAIL_BACKEND != "disabled" and not self.PUBLIC_BASE_URL.startswith("https://"):
+            problems.append("PUBLIC_BASE_URL must use https (approval links carry a signed token)")
         return problems
 
 

@@ -36,7 +36,7 @@ from app.log import get_logger
 from app.metrics import DECISIONS
 from app.models import Agent, Merchant, Payment, PaymentStatus, Policy, User
 from app.schemas import PaymentIn
-from app.services import audit, job_handlers, jobs
+from app.services import approval_links, audit, job_handlers, jobs
 from app.services.events import bus
 
 logger = get_logger("evaluation")
@@ -259,8 +259,11 @@ def _evaluate_in_session(session: Session, req: PaymentIn, agent_id: int, key_ag
     # Follow-up work is queued in this same transaction: it exists if and only if the decision does.
     if status in PaymentStatus.SUCCESSFUL:
         job_handlers.enqueue_order(session, req.request_id)
-    elif status == PaymentStatus.PENDING_APPROVAL and get_settings().AI_AUTO_INVESTIGATE:
-        job_handlers.enqueue_ai(session, req.request_id)
+    elif status == PaymentStatus.PENDING_APPROVAL:
+        if get_settings().AI_AUTO_INVESTIGATE:
+            job_handlers.enqueue_ai(session, req.request_id)
+        if approval_links.should_email(user, source):  # the paying user gets a link to approve or reject
+            job_handlers.enqueue_approval_email(session, req.request_id)
     audit.record(session, actor, "PAYMENT_EVALUATED", req.request_id, decision=decision["decision"],
                  status=status, amount=req.amount, risk_score=decision["risk_score"], source=source)
     session.flush()

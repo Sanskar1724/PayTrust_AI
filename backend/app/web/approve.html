@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Approve a payment - PayTrust</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#ffffff; --text:#1a1a1a; --muted:#5b6170; --line:#e3e6ec; --accent:#1f5eff; --ok:#137a3a; --bad:#b42318; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0f1115; --card:#181b22; --text:#eceef2; --muted:#9aa1ae; --line:#2a2f3a; --accent:#5b8cff; --ok:#3ccf7a; --bad:#ff6b5e; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 480px; margin: 0 auto; padding: 24px 16px 48px; }
+  .brand { font-weight: 700; color: var(--muted); font-size: 14px; letter-spacing: .02em; margin-bottom: 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+  .lead { color: var(--muted); margin: 0; }
+  .amount { font-size: 32px; font-weight: 700; margin: 4px 0; }
+  dl { margin: 16px 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; font-size: 14px; }
+  dt { color: var(--muted); }
+  dd { margin: 0; overflow-wrap: anywhere; }
+  .why { font-size: 14px; margin: 0 0 16px; padding: 12px; border-radius: 8px; background: var(--bg); }
+  .why ul { margin: 6px 0 0; padding-left: 18px; }
+  .actions { display: flex; gap: 12px; }
+  button { flex: 1; font: inherit; font-weight: 600; padding: 12px; border-radius: 8px; border: 1px solid var(--line);
+           cursor: pointer; background: var(--card); color: var(--text); }
+  button.approve { background: var(--accent); border-color: var(--accent); color: #ffffff; }
+  button:disabled { opacity: .6; cursor: default; }
+  .result { font-weight: 600; margin: 16px 0 0; }
+  .result.ok { color: var(--ok); }
+  .result.bad { color: var(--bad); }
+  .note { font-size: 13px; color: var(--muted); margin: 16px 0 0; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand">PayTrust</div>
+  <div class="card">
+    <p id="message">Loading...</p>
+    <section id="payment" hidden>
+      <p class="lead" id="headline"></p>
+      <div class="amount" id="amount"></div>
+      <p class="lead" id="merchant"></p>
+      <dl>
+        <dt>Agent</dt><dd id="agent"></dd>
+        <dt>Category</dt><dd id="category"></dd>
+        <dt id="said-label">Agent says</dt><dd id="said"></dd>
+        <dt>Expires</dt><dd id="expires"></dd>
+      </dl>
+      <div class="why" id="why-box"><b>Why PayTrust is asking you</b><ul id="why"></ul></div>
+      <div class="actions" id="actions">
+        <button class="approve" id="approve" type="button">Approve</button>
+        <button id="reject" type="button">Reject</button>
+      </div>
+      <p class="result" id="result" hidden></p>
+      <p class="note">Nothing is paid unless you approve. If you don't recognise this payment, reject it.</p>
+    </section>
+  </div>
+</main>
+<script>
+(function () {
+  // The token arrives after '#', so it never reached a server log. Take it, then drop it from
+  // the address bar so it is not left in history, bookmarks or screenshots.
+  var token = new URLSearchParams(location.hash.slice(1)).get("t");
+  if (location.hash) { history.replaceState(null, "", location.pathname); }
+
+  var $ = function (id) { return document.getElementById(id); };
+  var FINAL = {
+    APPROVED: ["Approved. Your agent can now complete the payment.", "ok"],
+    REJECTED: ["Rejected. Nothing was paid.", "bad"],
+    EXPIRED: ["This request expired before anyone answered. Nothing was paid.", "bad"]
+  };
+
+  function message(text) {
+    $("payment").hidden = true;
+    $("message").textContent = text;
+    $("message").hidden = false;
+  }
+
+  function result(text, kind) {
+    $("result").textContent = text;
+    $("result").className = "result " + kind;
+    $("result").hidden = false;
+  }
+
+  function money(amount, currency) {
+    try {
+      return new Intl.NumberFormat("en-IN", { style: "currency", currency: currency, maximumFractionDigits: 0 }).format(amount);
+    } catch (e) {
+      return currency + " " + amount;
+    }
+  }
+
+  function post(path, body) {
+    return fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      credentials: "omit"
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (data) {
+        return { ok: r.ok, status: r.status, data: data };
+      });
+    });
+  }
+
+  function errorText(res, fallback) {
+    return (res.data && res.data.error && res.data.error.message) || fallback;
+  }
+
+  // Everything below is set with textContent: what an agent wrote is shown, never run.
+  function render(p) {
+    $("message").hidden = true;
+    $("payment").hidden = false;
+    $("headline").textContent = (p.user_name ? p.user_name + ", your" : "Your") + " AI agent wants to pay";
+    $("amount").textContent = money(p.amount, p.currency);
+    $("merchant").textContent = "to " + p.merchant_name;
+    $("agent").textContent = p.agent_name || "Unknown agent";
+    $("category").textContent = p.category;
+    var said = p.agent_reason || p.description || "";
+    $("said").textContent = said;
+    $("said").hidden = $("said-label").hidden = !said;
+    $("expires").textContent = p.expires_at
+      ? new Date(p.expires_at).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
+      : "-";
+    var list = $("why");
+    list.textContent = "";
+    (p.reasons || []).forEach(function (reason) {
+      var item = document.createElement("li");
+      item.textContent = reason;
+      list.appendChild(item);
+    });
+    $("why-box").hidden = !(p.reasons && p.reasons.length);
+    $("actions").hidden = p.status !== "PENDING_APPROVAL";
+    if (FINAL[p.status]) { result(FINAL[p.status][0], FINAL[p.status][1]); }
+  }
+
+  function decide(approve) {
+    $("approve").disabled = $("reject").disabled = true;
+    post("/v1/approval-links/decide", { token: token, approve: approve }).then(function (res) {
+      if (res.ok) { render(res.data); return; }
+      result(errorText(res, "Something went wrong. Please try again."), "bad");
+      if (res.status >= 500 || res.status === 429) {
+        $("approve").disabled = $("reject").disabled = false;  // temporary: let them try again
+      } else {
+        $("actions").hidden = true;  // expired, already decided, or blocked: there is nothing left to do
+      }
+    }).catch(function () {
+      result("Could not reach PayTrust. Check your connection and try again.", "bad");
+      $("approve").disabled = $("reject").disabled = false;
+    });
+  }
+
+  if (!token) { message("Open this page from the link in your PayTrust email."); return; }
+  $("approve").addEventListener("click", function () { decide(true); });
+  $("reject").addEventListener("click", function () { decide(false); });
+  post("/v1/approval-links/inspect", { token: token }).then(function (res) {
+    if (res.ok) { render(res.data); } else { message(errorText(res, "This approval link is invalid or has expired.")); }
+  }).catch(function () {
+    message("Could not reach PayTrust. Check your connection, then open the email link again.");
+  });
+})();
+</script>
+</body>
+</html>

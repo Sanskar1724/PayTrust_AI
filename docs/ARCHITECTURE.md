@@ -55,6 +55,7 @@ Follow-up work is a transactional outbox: a `jobs` row is committed together wit
 | `order.create` | a payment is ALLOWED, or approved (then it also queues the callback, so the callback carries the order) | the payment gets `order.status = "error"`, audited `ORDER_FAILED`; the agent is still notified |
 | `ai.investigate` | a payment goes to ASK_USER | nothing (the explainer has a deterministic fallback) |
 | `callback.notify` | a pending payment is approved, rejected, blocked at approval, or expires | `CALLBACK_FAILED` after `CALLBACK_MAX_ATTEMPTS`; an unsafe URL is `CALLBACK_BLOCKED` at once |
+| `approval.email` | an agent's payment goes to ASK_USER and its user has an email (not for Playground or Arena payments, not with `EMAIL_BACKEND=disabled`) | `JOB_DEAD` with the reason (e.g. Resend refused the address); the operator can still review the payment |
 
 A worker (in the web process, or separately with `python -m app.cli worker`) claims due jobs with a compare-and-set update and holds a lease (`JOB_LEASE_SECONDS`). If a worker dies mid-job, the lease runs out and any worker retries it. The attempt number fences each claim, so a late, superseded run can't overwrite a newer outcome. Failures retry with exponential backoff and jitter (`JOB_BACKOFF_BASE_SECONDS`, doubling up to `JOB_BACKOFF_MAX_SECONDS`). After `JOB_MAX_ATTEMPTS` the job becomes `DEAD` (the dead-letter queue), audited as `JOB_DEAD`. Dead jobs show up in the console under **Background jobs** (with a red count in the menu) and through `GET /v1/jobs?status=DEAD`, and an admin can retry them (`POST /v1/jobs/{id}/retry`). A retried order that succeeds replaces the payment's error marker and sends the agent a second callback with the order. Handlers are idempotent because delivery is at-least-once.
 
@@ -110,14 +111,24 @@ stateDiagram-v2
     [*] --> ALLOWED: ALLOW
     [*] --> DENIED: DENY
     [*] --> PENDING_APPROVAL: ASK_USER
-    PENDING_APPROVAL --> APPROVED: reviewer approves
-    PENDING_APPROVAL --> REJECTED: reviewer rejects, or approval re-check fails
+    PENDING_APPROVAL --> APPROVED: reviewer or paying user approves
+    PENDING_APPROVAL --> REJECTED: reviewer or paying user rejects, or approval re-check fails
     PENDING_APPROVAL --> EXPIRED: APPROVAL_TTL_MINUTES
 ```
 
 A pending payment reserves its amount, so approving it can never overspend. Rejecting it or letting it expire frees the reservation.
 
 Approving re-checks the mandate at the moment money would move. The agent must still be active, the API key that submitted the payment must not be revoked, the user and merchant must still exist, and the **current** policy must still allow the payment. That includes the merchant's current registered category and the day's budget, not counting this payment's own reservation twice. Risk is not re-scored, because overriding risk is the reviewer's job. If any check fails, the payment becomes `REJECTED` by `system` with the reasons in `review_note`, the event is audited as `APPROVAL_BLOCKED`, the agent is notified, and the reviewer gets HTTP 409.
+
+### Approval by the paying user
+
+The person whose money it is can decide too. When a payment goes to ASK_USER, the `approval.email` job sends the user a link: `PUBLIC_BASE_URL/approve#t=<token>`. The token is a JWT signed with `SECRET_KEY`, of type `approval`, naming one payment (request id and row id) and expiring with that payment's approval (`APPROVAL_TTL_MINUTES`). It is useless as a login, and a login token or live-feed ticket is useless as an approval link.
+
+* **No token in logs.** The token comes after `#`, which browsers never send to a server. The `/approve` page reads it, removes it from the address bar, and sends it in the body of `POST /v1/approval-links/inspect` and `POST /v1/approval-links/decide`.
+* **Opening the link changes nothing.** Email scanners that prefetch links are harmless; only pressing Approve or Reject acts.
+* **Same rules as a reviewer.** `decide` calls the same review as the console, so the payment must still be waiting and an approval re-checks the mandate. Whoever decides first wins; after that the link only shows the outcome. The decision is recorded as `user:<id>`.
+* **What the agent wrote stays out of the email.** The email holds only facts PayTrust controls (amount, registered merchant and agent names, category), so a compromised agent can't slip a phishing link into a message the user trusts. The page shows the agent's words with `textContent`, and its Content-Security-Policy allows only its own script (by hash) and requests to its own origin.
+* **Email backends.** `console` (development) writes the email to the log; `resend` sends it through the Resend API; `disabled` sends nothing. The token is issued at the payment's creation time, so a retried job sends a byte-identical email under the same idempotency key and Resend never delivers it twice. In production, email is `disabled` unless configured, and startup is refused with `console`, without `RESEND_API_KEY`, or with an `http://` `PUBLIC_BASE_URL`.
 
 ## Security
 

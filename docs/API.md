@@ -54,7 +54,7 @@ Response (abridged):
 | `decision` | What the agent should do |
 |---|---|
 | `ALLOW` | Proceed. An order is attached shortly; fetch it with `GET /v1/payments/{request_id}`. |
-| `ASK_USER` | Do not pay yet. `status` is `PENDING_APPROVAL` until a human decides or `expires_at` passes. |
+| `ASK_USER` | Do not pay yet. `status` is `PENDING_APPROVAL` until a human decides or `expires_at` passes. If the user has an email address, PayTrust emails them a link to approve or reject it; an operator can also decide in the console. |
 | `DENY` | Do not pay. Show the user the `reasons`. |
 
 ## 3. Learn the outcome of ASK_USER

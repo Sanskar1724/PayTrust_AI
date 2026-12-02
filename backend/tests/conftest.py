@@ -17,6 +17,8 @@ for key in ("OPENROUTER_API_KEY", "GROQ_API_KEY", "GEMINI_API_KEY", "REDIS_URL")
 os.environ["RAZORPAY_MODE"] = "simulated"
 os.environ["JOBS_WORKER_IN_APP"] = "false"  # tests run jobs inline (tasks.run_inline) or start a worker explicitly
 os.environ["RAZORPAY_WEBHOOK_SECRET"] = "whsec_test_secret"
+os.environ["EMAIL_BACKEND"] = "console"  # approval emails land in mailer.outbox, never on the network
+os.environ["PUBLIC_BASE_URL"] = "http://127.0.0.1:8000"
 
 from app import db  # noqa: E402
 from app.api import deps  # noqa: E402

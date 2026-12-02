@@ -24,9 +24,13 @@ SEED_DEMO_DATA=false                   # true for a demo instance
 WEB_CONCURRENCY=2                      # workers per container
 JOBS_WORKER_IN_APP=true                # run background jobs inside the web workers (default)
 RAZORPAY_MODE=simulated | test | live  # test/live need RAZORPAY_KEY_ID, _KEY_SECRET, _WEBHOOK_SECRET
+EMAIL_BACKEND=resend                   # approval links to paying users; not set in production = disabled
+RESEND_API_KEY=re_...
+EMAIL_FROM=PayTrust <payments@your-domain>   # a domain verified in Resend
+PUBLIC_BASE_URL=https://your-domain    # approval links point here
 ```
 
-With `ENVIRONMENT=production`, startup is refused if `SECRET_KEY` or `ADMIN_PASSWORD` is a default, if CORS is `*`, or if the database is SQLite.
+With `ENVIRONMENT=production`, startup is refused if `SECRET_KEY` or `ADMIN_PASSWORD` is a default, if CORS is `*`, if the database is SQLite, or if emails are on with `EMAIL_BACKEND=console` (it writes approval links to the log), without `RESEND_API_KEY`, or with an `http://` `PUBLIC_BASE_URL`.
 
 ## Health and monitoring
 

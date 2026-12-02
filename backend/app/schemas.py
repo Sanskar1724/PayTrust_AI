@@ -180,6 +180,32 @@ class ReviewIn(BaseModel):
     note: str | None = Field(default=None, max_length=500)
 
 
+# ── Approval links (the paying user, from the emailed link) ──
+
+class ApprovalLinkIn(BaseModel):
+    token: str = Field(min_length=20, max_length=2000)
+
+
+class ApprovalDecisionIn(ApprovalLinkIn):
+    approve: bool
+
+
+class ApprovalLinkView(BaseModel):
+    request_id: str
+    status: str
+    amount: int
+    currency: str
+    merchant_name: str
+    category: str
+    description: str | None = None
+    agent_name: str | None = None
+    agent_reason: str | None = None
+    reasons: list[str] = []
+    user_name: str | None = None
+    expires_at: datetime | None = None
+    reviewed_at: datetime | None = None
+
+
 # ── Auth / operators ──
 
 class LoginIn(BaseModel):

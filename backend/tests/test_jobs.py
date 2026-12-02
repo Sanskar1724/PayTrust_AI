@@ -66,7 +66,8 @@ def test_decisions_queue_their_follow_up_work(client, agent_key):
     allowed = client.post("/v1/payments", json=payment(), headers=agent_key).json()
     pending = client.post("/v1/payments", json=payment(amount=45_000), headers=agent_key).json()
     assert [(j.kind, j.status) for j in _jobs(allowed["request_id"])] == [("order.create", "DONE")]
-    assert [(j.kind, j.status) for j in _jobs(pending["request_id"])] == [("ai.investigate", "DONE")]
+    assert [(j.kind, j.status) for j in _jobs(pending["request_id"])] == [("ai.investigate", "DONE"),
+                                                                          ("approval.email", "DONE")]
     denied = client.post("/v1/payments", json=payment(category="gambling"), headers=agent_key).json()
     assert _jobs(denied["request_id"]) == []  # nothing to do for a DENY
 
@@ -190,7 +191,7 @@ def test_approval_callback_is_sent_after_the_order_and_carries_it(client, agent_
     sent = json.loads(_FakeClient.calls[0]["content"])
     assert sent["status"] == "APPROVED" and sent["order"]["id"].startswith("order_sim_")
     kinds = [j.kind for j in _jobs(rid)]
-    assert kinds == ["ai.investigate", "order.create", "callback.notify"]
+    assert kinds == ["ai.investigate", "approval.email", "order.create", "callback.notify"]
     assert all(j.status == JobStatus.DONE for j in _jobs(rid))
 
 

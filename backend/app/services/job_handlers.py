@@ -7,6 +7,8 @@
   ai.investigate   advisory explanation for a payment waiting on a human.
   callback.notify  signed POST to the agent when a pending payment is resolved. Retried with
                    backoff (CALLBACK_MAX_ATTEMPTS); an unsafe URL is permanent (CALLBACK_BLOCKED).
+  approval.email   emails the paying user a signed link to approve or reject a pending payment.
+                   Skipped once the payment is no longer waiting.
 """
 from __future__ import annotations
 
@@ -25,6 +27,7 @@ logger = get_logger("jobs")
 ORDER_CREATE = "order.create"
 AI_INVESTIGATE = "ai.investigate"
 CALLBACK_NOTIFY = "callback.notify"
+APPROVAL_EMAIL = "approval.email"
 
 
 def enqueue_order(session, request_id: str, notify: bool = False) -> None:
@@ -43,6 +46,11 @@ def enqueue_callback(session, request_id: str, reason: str = "resolved") -> None
     suffix = "" if reason == "resolved" else f":{reason}"
     jobs.enqueue(session, CALLBACK_NOTIFY, {"request_id": request_id},
                  request_id=request_id, dedupe_key=f"{CALLBACK_NOTIFY}:{request_id}{suffix}")
+
+
+def enqueue_approval_email(session, request_id: str) -> None:
+    jobs.enqueue(session, APPROVAL_EMAIL, {"request_id": request_id},
+                 request_id=request_id, dedupe_key=f"{APPROVAL_EMAIL}:{request_id}")
 
 
 def _has_order(payment: Payment) -> bool:
@@ -140,3 +148,12 @@ def notify(job: JobContext) -> None:
     from app.services.callbacks import deliver
 
     deliver(job.payload["request_id"], attempt=job.attempt)
+
+
+# ── approval.email ──
+
+@jobs.handler(APPROVAL_EMAIL)
+def approval_email(job: JobContext) -> None:
+    from app.services.approval_links import send_email
+
+    send_email(job.payload["request_id"])
