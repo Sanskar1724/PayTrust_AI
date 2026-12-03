@@ -2,7 +2,7 @@
 
 A plain-language record of what has been changed in PayTrust, why, and what comes next. Updated at the end of every phase.
 
-*Last updated: 2026-12-02 · ⑤ built and on `main`; next: send real emails with your Resend key, then ⑥ real money flow, then Phase 4*
+*Last updated: 2026-12-03 · ⑤ real emails and ⑥ real money flow verified live with Resend + Razorpay test mode (branch `v2.4-money-flow`, not committed yet); next: free live deploy*
 
 ---
 
@@ -48,12 +48,12 @@ It started as a Razorpay Buildathon entry (Track 02, AI Risk Manager). The Build
 | | ⑧ Richer policies: 8f console screens | ✅ done | `main` |
 | | ⑦ MCP server + Python SDK | ✅ done | `main` |
 | | ⑤ Approval by the real user (signed link + email) | ✅ built and tested; real sending waits on your Resend key | `main` |
-| | ⑥ Real money flow (PAID / FAILED / REFUNDED) | ⬜ needs Razorpay test keys + public URL | |
+| | ⑥ Real money flow (PAID / FAILED / REFUNDED) | ✅ built and tested with signed test webhooks; the live check waits on your Razorpay test keys + public URL | `v2.4-money-flow` |
 | **4. Scale** | ⑨ Multi-tenant workspaces | ⬜ | |
 | | ⑩ ML trained on reviewer decisions | ⬜ | |
 | | Rewrite the v1-era business docs | ⬜ needs your pricing | |
 
-**Done: 9 of 12 roadmap items (⑤ is built; only real email delivery waits on your Resend key), plus the demo and the CI fixes.**
+**Done: 10 of 12 roadmap items (⑤ and ⑥ are built; real email delivery and the live Razorpay check wait on your keys), plus the demo and the CI fixes.**
 
 ## 4. What has been done, in plain words
 
@@ -106,8 +106,14 @@ Each new rule has its own violation code (for example `weekly_limit_exceeded`, `
 
 1. ✅ **⑦ MCP server + Python SDK** (`sdk/python`). `pip install paytrust`: `pt.authorize(...)` returns a decision with `can_pay`; safe retries; `wait_for_resolution`; callback verification; clear error types. `paytrust-mcp` gives MCP-capable agents three tools (`authorize_payment`, `get_payment_status`, `wait_for_approval`) and tells them the rules. Tested on its own (23 tests) and against the real app (6 tests); CI has its own SDK job.
 2. ✅ **⑤ Approval by the real user** (built 2026-12-02). When a payment needs an OK, the person whose money it is gets an email with a signed link to a page with Approve and Reject buttons. The link works for one payment only and dies when the approval expires (30 min). Its secret sits after `#` in the address, so it never reaches server logs. The email holds only facts PayTrust controls (amount, registered merchant, agent name), so a hijacked agent can't slip a fake link into it; the page shows the agent's own words as plain text. Only real agent requests send emails (not Playground tests or Arena simulations). Approving runs the same safety re-checks as a console approval. 24 new tests; tried end to end in a real browser; a code review found 4 issues, all fixed before commit. Without a key, emails are written to the log (`EMAIL_BACKEND=console`); with your Resend key (`EMAIL_BACKEND=resend`) they are really sent.
-3. **⑥ Real money flow.** Razorpay test-mode webhooks update payments to PAID / FAILED / REFUNDED, and limits count captured money. Needs Razorpay test keys (free, no KYC) and the public URL.
-4. **Phase 4.** Multi-tenant workspaces, an ML model that learns from reviewer decisions, updated business docs.
+### The plan from here (agreed 2026-12-03)
+
+| # | Step | Why | Needs from you | Status |
+|---|---|---|---|---|
+| 1 | **Real emails** for ⑤ | the approval link reaches a real inbox | a free Resend key in `.env` | ✅ verified live 2026-12-03: real email via Resend, opened on a phone through the tunnel, approved → APPROVED by `user:1` → real Razorpay test order |
+| 2 | **⑥ Real money flow**: Razorpay webhooks move payments to PAID / FAILED / REFUNDED; limits count captured money | completes the story: decide → pay → paid | Razorpay **test** keys + `cloudflared`, only for the final live check | ✅ built (2026-12-03): 16 new tests, 220 in all; a code review found 1 important issue (a failed attempt freed budget an agent could reuse) and 3 smaller ones, all fixed. ✅ Verified live 2026-12-03: real test order → paid with Razorpay test netbanking → `payment.captured` webhook through cloudflared → PAID; the extra `order.paid` did not double-record |
+| 3 | **Free live deploy** (Render + Neon) | a link on the resume that interviewers can click | you create the free accounts | ⬜ |
+| 4 | **Stop adding features** | ⑨ workspaces, ⑩ ML and the business docs stay optional, for later or only if a real need appears | — | — |
 
 ## 7. What I need from you
 

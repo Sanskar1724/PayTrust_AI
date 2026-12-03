@@ -48,6 +48,7 @@ flowchart LR
 | **Operator console** | React app: live dashboard, payments with full evidence, approvals, playground, policy editor, agents & keys, audit log, team roles. |
 | **Agent Arena** | Simulated honest and malicious agents (runaway loop, budget drain, prompt injection, stolen key) send real traffic through the API. A scorecard shows attacks caught, honest payments blocked, and latency. |
 | **ML model** | Advisory fraud model trained on IEEE-CIS (590k real transactions), with a threshold tool showing precision, recall and simulated cost. |
+| **Money flow** | Signed Razorpay webhooks report what happened after ALLOW: `PAID`, `FAILED` or `REFUNDED`. Refunds give budget back; a failed attempt keeps it reserved, because the order can still be paid. Late, repeated and out-of-order webhooks are handled. |
 | **Background jobs** | Transactional outbox for Razorpay orders, AI explanations and agent callbacks: retries with backoff, leases, a dead-letter queue and a console page to retry failed jobs. |
 | **Operations** | PostgreSQL + Alembic, Redis rate limits and live feed, Prometheus `/metrics`, `/health` and `/ready`, structured logs with request ids, one Docker image. |
 | **Demo environment** | One command starts PayTrust with 40 dummy users, AI agents shopping live, a stand-in payment gateway and a 10-scene guided story. See [demo](demo/README.md). |
@@ -62,9 +63,19 @@ Version **2.3.0**. Full plan and details: [docs/PROGRESS.md](docs/PROGRESS.md).
 | Reliability (durable background jobs, dead-letter queue) | ✅ done |
 | Richer policies (per-agent limits, user budgets, weekly/monthly, category/merchant limits, time windows, policy history) | ✅ done |
 | Python SDK + MCP server | ✅ done |
-| Approval by the paying user (signed link + email) | ✅ built and tested; real email delivery needs a free Resend key |
-| Real money flow with Razorpay test mode (PAID / FAILED / REFUNDED via webhooks) | ⏳ next |
+| Approval by the paying user (signed link + email) | ✅ done, verified live with Resend |
+| Real money flow with Razorpay test mode (PAID / FAILED / REFUNDED via webhooks) | ✅ done, verified live with Razorpay test mode |
+| Free public deployment | ⏳ next |
 | Multi-tenant workspaces, ML trained on reviewer decisions | 🗓️ planned |
+
+### Verified live (Dec 2026)
+
+Run end to end against the real services, in test mode, through a Cloudflare tunnel:
+
+| Flow | What happened |
+|---|---|
+| **Paid** | An agent asked to pay ₹499 → **ALLOW** → PayTrust created a real Razorpay test order → paid with Razorpay test netbanking → Razorpay's signed `payment.captured` webhook → **PAID**. The `order.paid` webhook for the same capture didn't record it twice. |
+| **Approved by the user** | An agent asked to pay ₹35,000 → **ASK_USER** → a real email reached the user through Resend → opened on a phone → **Approve** → **APPROVED** by the user, and a real Razorpay test order was created. |
 
 ## Run it locally
 
