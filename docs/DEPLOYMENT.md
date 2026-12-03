@@ -51,6 +51,17 @@ alembic revision --autogenerate -m "describe change"       # new migration after
 
 Back up PostgreSQL with your provider's automated backups and point-in-time recovery. Payments and the audit log are the system of record.
 
+## Free: Render + Neon
+
+A public demo instance for $0: [Render](https://render.com)'s free web service runs the image, and [Neon](https://neon.tech)'s free PostgreSQL holds the data. `render.yaml` describes the service.
+
+1. **Neon:** create a project (region near your users, e.g. Singapore) and copy its connection string (`postgresql://…?sslmode=require`). PayTrust accepts it as is.
+2. **Render:** New → **Blueprint** → this repository. Render reads `render.yaml` and asks for the secret values: `DATABASE_URL` (from Neon), `ADMIN_EMAIL`, a strong `ADMIN_PASSWORD`, the Razorpay **test** keys and webhook secret, and `RESEND_API_KEY`. `SECRET_KEY` is generated.
+3. Render builds the Docker image and starts it. `PUBLIC_BASE_URL` and `CORS_ALLOW_ORIGINS` default to the service's own `https://….onrender.com` address (`RENDER_EXTERNAL_URL`).
+4. In Razorpay (test mode) add a webhook to `https://….onrender.com/v1/webhooks/razorpay` with the same secret and the events `payment.captured`, `payment.failed`, `order.paid`, `refund.processed`.
+
+Free-plan limits: the service sleeps after 15 minutes without traffic, and the first request after that takes about a minute (Razorpay retries webhooks it couldn't deliver). It has 512 MB of memory, so `WEB_CONCURRENCY=1`. Resend's free plan only delivers to the address you signed up with, so give a demo user that address to try approval emails.
+
 ## Hosting options
 
 Any platform that runs a Docker image with a managed PostgreSQL works. For example:

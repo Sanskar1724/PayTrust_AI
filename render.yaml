@@ -1,0 +1,41 @@
+# Render Blueprint: PayTrust on Render's free plan, with a free Neon PostgreSQL database.
+# Render → New → Blueprint → this repository. Values marked `sync: false` are asked for once,
+# in Render's dashboard; they never live in git. Steps: docs/DEPLOYMENT.md ("Free: Render + Neon").
+services:
+  - type: web
+    name: paytrust
+    runtime: docker
+    plan: free
+    branch: main
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: SECRET_KEY
+        generateValue: true           # Render makes a random one
+      - key: WEB_CONCURRENCY
+        value: "1"                    # the free plan has 512 MB
+      - key: SEED_DEMO_DATA
+        value: "true"                 # demo users, agents and merchants, so the console has something to show
+      - key: DATABASE_URL
+        sync: false                   # Neon's connection string (postgresql://...?sslmode=require)
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false                   # a strong password: the console is public
+      - key: RAZORPAY_MODE
+        value: test
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
+      - key: EMAIL_BACKEND
+        value: resend
+      - key: RESEND_API_KEY
+        sync: false
+      # PUBLIC_BASE_URL and CORS_ALLOW_ORIGINS default to the service's own https address
+      # (RENDER_EXTERNAL_URL, set by Render); see docker/entrypoint.sh.
