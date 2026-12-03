@@ -70,6 +70,8 @@ def _store_order(request_id: str, order: dict, event: str, notify: bool) -> None
         recovered = event == "ORDER_CREATED" and payment.order is not None and not _has_order(payment)
         if not _has_order(payment):
             payment.order = order
+            if order.get("status") != "error" and order.get("id"):
+                payment.razorpay_order_id = str(order["id"])[:64]  # how Razorpay webhooks find this payment
             audit.record(session, "system", event, request_id, order_id=order.get("id"), mode=order.get("mode"),
                          error=order.get("error"))
         if notify:

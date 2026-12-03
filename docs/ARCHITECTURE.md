@@ -41,7 +41,7 @@ One image serves the API and the built console from the same origin. Every piece
 
 1. **Idempotency.** If `request_id` already exists with the same body hash, return the stored decision (HTTP 200). With a different body, return 409.
 2. **Lock the payer.** `SELECT … FOR UPDATE` on the user row. On SQLite, every transaction is `BEGIN IMMEDIATE`. Concurrent payments for one payer run one at a time.
-3. **Gather context, excluding this payment.** Spend for the day, the week (Monday–Sunday) and the calendar month, all in `SPEND_TIMEZONE` and counting ALLOWED + APPROVED + PENDING_APPROVAL: once for **this agent** (for the policy's limits) and once for **all of the user's agents** (for the user budget). Also attempts in the last hour, identical payments in the last 10 minutes, and the payer's and merchant's history.
+3. **Gather context, excluding this payment.** Spend for the day, the week (Monday–Sunday) and the calendar month, all in `SPEND_TIMEZONE` and counting ALLOWED + APPROVED + PENDING_APPROVAL, minus refunds: once for **this agent** (for the policy's limits) and once for **all of the user's agents** (for the user budget). Also attempts in the last hour, identical payments in the last 10 minutes, and the payer's and merchant's history.
 4. **Policy → Risk → Decision → Counterfactuals.** These are the pure functions in `app/domain/`.
 5. **Write** the payment, its evidence, an audit event and its follow-up **jobs** in the same transaction: an `order.create` job for ALLOWED payments, an `ai.investigate` job for pending ones. Any failure rolls back and returns an error, never a decision (fail-closed).
 6. **After commit:** publish to the live feed and wake the job worker.
@@ -129,6 +129,21 @@ The person whose money it is can decide too. When a payment goes to ASK_USER, th
 * **Same rules as a reviewer.** `decide` calls the same review as the console, so the payment must still be waiting and an approval re-checks the mandate. Whoever decides first wins; after that the link only shows the outcome. The decision is recorded as `user:<id>`.
 * **What the agent wrote stays out of the email.** The email holds only facts PayTrust controls (amount, registered merchant and agent names, category), so a compromised agent can't slip a phishing link into a message the user trusts. The page shows the agent's words with `textContent`, and its Content-Security-Policy allows only its own script (by hash) and requests to its own origin.
 * **Email backends.** `console` (development) writes the email to the log; `resend` sends it through the Resend API; `disabled` sends nothing. The token is issued at the payment's creation time, so a retried job sends a byte-identical email under the same idempotency key and Resend never delivers it twice. In production, email is `disabled` unless configured, and startup is refused with `console`, without `RESEND_API_KEY`, or with an `http://` `PUBLIC_BASE_URL`.
+
+## What happened to the money
+
+ALLOW and APPROVED say a payment **may** happen. Razorpay webhooks (`POST /v1/webhooks/razorpay`, HMAC-verified over the raw body, idempotent by event id) then say what **did** happen. It is stored apart from the decision, as the payment's `money_status`:
+
+| Webhook | `money_status` | Spend it counts toward limits |
+|---|---|---|
+| (none yet) | empty | the full amount (reserved) |
+| `payment.captured` or `order.paid` | `PAID` | the full amount |
+| `payment.failed` | `FAILED` | the full amount: one attempt failed, but the order can still be paid |
+| `refund.processed` | `PAID` with `refunded_amount`, or `REFUNDED` once refunds reach the amount | the amount minus refunds |
+
+Webhooks are de-duplicated by the `X-Razorpay-Event-Id` header, and each refund id is counted once. A webhook is matched to a payment through the Razorpay order PayTrust created for it (`razorpay_order_id`), or for a refund through the Razorpay payment id. A webhook for any other order changes nothing and is stored as `UNMATCHED`. Webhooks can arrive late, twice or out of order, so a capture never undoes a refund, a failure never undoes a capture, and a later successful attempt on the same order turns `FAILED` into `PAID`. A capture is recorded once, even if its refund arrived first. A capture for a different amount than PayTrust allowed is still recorded (the money did move) but flagged `amount_mismatch` in the audit log. Every change is audited (`PAYMENT_PAID`, `PAYMENT_FAILED`, `PAYMENT_REFUNDED`) and shown on the live feed.
+
+`FAILED` does not free the budget. Razorpay's `payment.failed` is about one attempt, and the order stays payable; freeing the budget would let an agent fail one attempt per order on purpose, collect new orders on the freed budget, and then pay them all. Only refunds give budget back.
 
 ## Security
 

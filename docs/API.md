@@ -78,6 +78,10 @@ expected = hmac.new(WEBHOOK_SECRET.encode(), raw_body, hashlib.sha256).hexdigest
 assert hmac.compare_digest(expected, request.headers["X-PayTrust-Signature"])
 ```
 
+## 4. Learn what happened to the money
+
+After ALLOW or APPROVED, `GET /v1/payments/{request_id}` also reports what Razorpay says happened to the money: `money_status` is empty until Razorpay reports, then `PAID`, `FAILED` (the latest attempt failed; the order can still be paid, so it still counts toward limits) or `REFUNDED`. A partial refund stays `PAID`, with `refunded_amount` (in rupees) set, and `paid_at` gives the capture time.
+
 ## Errors
 
 Every error has the same shape:

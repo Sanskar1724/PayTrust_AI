@@ -99,6 +99,7 @@ export function PaymentDetail() {
             <dt className="text-slate-500">Description</dt><dd>{p.description || "—"}</dd>
             <dt className="text-slate-500">Agent's reason</dt><dd>{p.agent_reason || "—"}</dd>
             {p.order && <><dt className="text-slate-500">Order</dt><dd className="font-mono text-xs">{p.order.id ?? p.order.error} {p.order.mode && `(${p.order.mode})`}</dd></>}
+            {p.money_status && <><dt className="text-slate-500">Money</dt><dd>{p.money_status}{p.paid_at && ` · ${formatTime(p.paid_at)}`}{!!p.refunded_amount && ` · ${formatINR(p.refunded_amount)} refunded`}</dd></>}
             {p.reviewed_by && <><dt className="text-slate-500">Reviewed</dt><dd>{p.reviewed_by} · {formatTime(p.reviewed_at)}{p.review_note && ` — “${p.review_note}”`}</dd></>}
           </dl>
         </Card>

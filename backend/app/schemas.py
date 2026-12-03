@@ -136,6 +136,9 @@ class PaymentOut(BaseModel):
     simulation: dict[str, Any]
     ai: dict[str, Any] | None
     order: dict[str, Any] | None
+    money_status: str | None = None  # PAID / FAILED / REFUNDED once Razorpay reports it
+    refunded_amount: int = 0
+    paid_at: datetime | None = None
     expires_at: datetime | None
     reviewed_by: str | None
     reviewed_at: datetime | None
@@ -165,6 +168,7 @@ class PaymentSummary(BaseModel):
     amount: int
     category: str
     source: str
+    money_status: str | None = None
     expires_at: datetime | None
     created_at: datetime
 

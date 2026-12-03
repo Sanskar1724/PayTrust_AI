@@ -75,14 +75,20 @@ def period_bounds(day: str) -> dict[str, tuple[str, str]]:
     }
 
 
+# What a payment counts toward limits: its amount minus anything refunded. A FAILED payment still
+# counts in full: Razorpay's payment.failed is about one attempt, and the order can still be paid.
+SPENT_AMOUNT = Payment.amount - Payment.refunded_amount
+
+
 def spend_snapshot(session: Session, user_id: int, agent_id: int, day: str,
                    exclude_payment_id: int | None = None) -> tuple[Spend, Spend]:
     """(this agent's spend, the user's spend across all agents) for the day, week and month that
-    contain `day`. Counts ALLOWED + PENDING_APPROVAL + APPROVED; never the excluded payment."""
+    contain `day`. Counts ALLOWED + PENDING_APPROVAL + APPROVED, minus refunds; never the excluded
+    payment."""
     bounds = period_bounds(day)
     lo = min(b[0] for b in bounds.values())
     hi = max(b[1] for b in bounds.values())
-    stmt = select(Payment.spend_day, Payment.agent_id, Payment.amount).where(
+    stmt = select(Payment.spend_day, Payment.agent_id, SPENT_AMOUNT).where(
         Payment.user_id == user_id,
         Payment.spend_day >= lo,
         Payment.spend_day <= hi,
@@ -106,7 +112,7 @@ def scoped_day_spend(session: Session, user_id: int, agent_id: int, day: str, ca
     """This agent's spend on `day` in `category` and at `merchant_id`, for category/merchant limits.
     A past payment's category is its merchant's REGISTERED category when the merchant is known."""
     stmt = (
-        select(Payment.amount, Payment.merchant_id, Payment.category, Merchant.category)
+        select(SPENT_AMOUNT, Payment.merchant_id, Payment.category, Merchant.category)
         .outerjoin(Merchant, Merchant.id == Payment.merchant_id)
         .where(Payment.user_id == user_id, Payment.agent_id == agent_id, Payment.spend_day == day,
                Payment.status.in_(PaymentStatus.COUNTS_TOWARD_SPEND))
@@ -342,6 +348,7 @@ def summary(p: Payment) -> dict[str, Any]:
         "amount": p.amount,
         "category": p.category,
         "source": p.source,
+        "money_status": p.money_status,
         "expires_at": p.expires_at.isoformat() if p.expires_at else None,
         "created_at": p.created_at.isoformat() if p.created_at else None,
         "processing_ms": p.processing_ms,

@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import current_operator, operator_from_stream_ticket
 from app.db import get_session, session_scope
-from app.models import AuditEvent, Operator
+from app.models import AuditEvent, Operator, Payment
 from app.schemas import AuditOut, Page
 from app.services import ml, razorpay, stats
 from app.services.events import bus
@@ -91,11 +91,19 @@ async def stream(request: Request, _: Operator = Depends(operator_from_stream_ti
 
 @router.post("/webhooks/razorpay", tags=["webhooks"], summary="Razorpay webhook (HMAC over raw body, idempotent)")
 async def razorpay_webhook(request: Request,
-                           x_razorpay_signature: str | None = Header(default=None, alias="X-Razorpay-Signature")):
+                           x_razorpay_signature: str | None = Header(default=None, alias="X-Razorpay-Signature"),
+                           x_razorpay_event_id: str | None = Header(default=None, alias="X-Razorpay-Event-Id")):
     raw = await request.body()  # signature is verified over the exact bytes received
 
     def ingest():
         with session_scope() as session:
-            return razorpay.ingest_webhook(session, raw, x_razorpay_signature)
+            result = razorpay.ingest_webhook(session, raw, x_razorpay_signature, x_razorpay_event_id)
+        if result.get("request_id"):  # after commit: the console's live feed shows PAID / FAILED / REFUNDED
+            from app.services.evaluation import summary
+
+            with session_scope() as session:
+                payment = session.scalar(select(Payment).where(Payment.request_id == result["request_id"]))
+                bus.publish("payment.updated", summary(payment))
+        return result
 
     return await run_in_threadpool(ingest)

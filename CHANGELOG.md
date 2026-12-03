@@ -6,6 +6,10 @@ All notable changes to PayTrust. The format follows [Keep a Changelog](https://k
 
 ### Added
 - **Approval by the paying user.** When a payment needs a person's OK, the user gets an email with a signed link to a page where they approve or reject it. The link works for that one payment only, until its approval expires; the token never appears in a URL a server logs; approving runs the same mandate re-check as an operator review. New settings: `PUBLIC_BASE_URL`, `EMAIL_BACKEND` (`console` | `resend` | `disabled`), `RESEND_API_KEY`, `EMAIL_FROM`. New endpoints: `GET /approve`, `POST /v1/approval-links/inspect`, `POST /v1/approval-links/decide`.
+- **What happened to the money.** Signed Razorpay webhooks now move an allowed payment to `PAID`, `FAILED` or `REFUNDED` (`money_status`, `refunded_amount`, `paid_at` on the payment and in the console). Spending limits stop counting what was refunded (a failed attempt keeps its amount reserved, because the order can still be paid). Late, repeated and out-of-order webhooks are handled, each refund is counted once, and the `X-Razorpay-Event-Id` header de-duplicates redeliveries; webhooks for orders PayTrust didn't create change nothing. Migration `0009`.
+
+### Fixed
+- The test suite no longer reads a developer's local `.env`, so real keys or a changed admin password there can't break or leak into tests.
 
 ## [2.3.0] - 2026-11-18
 

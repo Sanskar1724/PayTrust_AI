@@ -35,6 +35,17 @@ class PaymentStatus:
     SUCCESSFUL = (ALLOWED, APPROVED)
 
 
+class MoneyStatus:
+    """What happened to the money after PayTrust allowed a payment, as Razorpay webhooks report it.
+    None means no webhook has arrived yet: the amount stays reserved."""
+
+    PAID = "PAID"
+    FAILED = "FAILED"      # the latest attempt failed; the order can still be paid, so it still counts
+    REFUNDED = "REFUNDED"  # fully refunded; a partial refund stays PAID with refunded_amount set
+
+    ALL = (PAID, FAILED, REFUNDED)
+
+
 class Role:
     ADMIN = "admin"
     REVIEWER = "reviewer"
@@ -268,6 +279,12 @@ class Payment(Base):
     simulation: Mapped[dict] = mapped_column(JSONType, default=dict)
     ai: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
     order: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
+    razorpay_order_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    razorpay_payment_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    money_status: Mapped[str | None] = mapped_column(String(12), nullable=True)
+    refunded_amount: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # whole rupees
+    refund_ids: Mapped[list[str] | None] = mapped_column(JSONType, nullable=True)  # refunds already counted
+    paid_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
 
     spend_day: Mapped[str] = mapped_column(String(10))  # YYYY-MM-DD in SPEND_TIMEZONE
     expires_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)

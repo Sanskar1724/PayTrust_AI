@@ -90,6 +90,9 @@ export interface Payment extends PaymentSummary {
   simulation: { counterfactuals: Counterfactual[]; recommended: Decision; reason: string; disclaimer: string };
   ai: AiResult | null;
   order: { id?: string; status?: string; mode?: string; error?: string } | null;
+  money_status?: "PAID" | "FAILED" | "REFUNDED" | null;
+  refunded_amount?: number;
+  paid_at?: string | null;
   reviewed_by: string | null;
   reviewed_at: string | null;
   review_note: string | null;
