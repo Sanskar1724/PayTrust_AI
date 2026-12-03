@@ -2,7 +2,7 @@
 
 A plain-language record of what has been changed in PayTrust, why, and what comes next. Updated at the end of every phase.
 
-*Last updated: 2026-12-03 · ⑤ real emails and ⑥ real money flow verified live with Resend + Razorpay test mode (branch `v2.4-money-flow`, not committed yet); next: free live deploy*
+*Last updated: 2026-12-03 · ⑤ real emails and ⑥ real money flow verified live with Resend + Razorpay test mode (on `main`); next: free live deploy*
 
 ---
 
@@ -48,7 +48,7 @@ It started as a Razorpay Buildathon entry (Track 02, AI Risk Manager). The Build
 | | ⑧ Richer policies: 8f console screens | ✅ done | `main` |
 | | ⑦ MCP server + Python SDK | ✅ done | `main` |
 | | ⑤ Approval by the real user (signed link + email) | ✅ built and tested; real sending waits on your Resend key | `main` |
-| | ⑥ Real money flow (PAID / FAILED / REFUNDED) | ✅ built and tested with signed test webhooks; the live check waits on your Razorpay test keys + public URL | `v2.4-money-flow` |
+| | ⑥ Real money flow (PAID / FAILED / REFUNDED) | ✅ built and tested with signed test webhooks; the live check waits on your Razorpay test keys + public URL | `main` |
 | **4. Scale** | ⑨ Multi-tenant workspaces | ⬜ | |
 | | ⑩ ML trained on reviewer decisions | ⬜ | |
 | | Rewrite the v1-era business docs | ⬜ needs your pricing | |
