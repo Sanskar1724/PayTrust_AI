@@ -23,8 +23,12 @@ os.environ["PUBLIC_BASE_URL"] = "http://127.0.0.1:8000"
 from app import db  # noqa: E402
 from app.api import deps  # noqa: E402
 from app.arena import runner  # noqa: E402
-from app.config import get_settings  # noqa: E402
+from app.config import Settings, get_settings  # noqa: E402
 from app.services import ai, seed, tasks  # noqa: E402
+
+# Tests never read a developer's .env (real keys, another admin password): only the values set here count.
+Settings.model_config["env_file"] = None
+get_settings.cache_clear()
 
 ADMIN = ("admin@paytrust.local", "admin12345")
 
