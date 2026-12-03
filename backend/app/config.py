@@ -5,7 +5,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import model_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
@@ -108,6 +108,16 @@ class Settings(BaseSettings):
 
     # ── Agent Arena ──
     ARENA_BASE_URL: str = "http://127.0.0.1:8000"
+
+    @field_validator("DATABASE_URL")
+    @classmethod
+    def _psycopg_driver(cls, url: str) -> str:
+        """Hosted databases (Neon, Render, Heroku) hand out postgres:// or postgresql:// URLs, which
+        SQLAlchemy would open with psycopg2 (not installed). PayTrust uses psycopg 3."""
+        for prefix in ("postgres://", "postgresql://"):
+            if url.startswith(prefix):
+                return "postgresql+psycopg://" + url[len(prefix):]
+        return url
 
     @model_validator(mode="after")
     def _no_console_email_by_default_in_production(self) -> Settings:
