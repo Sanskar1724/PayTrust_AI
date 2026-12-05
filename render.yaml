@@ -6,6 +6,7 @@ services:
     name: paytrust
     runtime: docker
     plan: free
+    region: singapore                 # next to the Neon database (AWS Singapore) and close to India
     branch: main
     dockerfilePath: ./Dockerfile
     dockerContext: .
