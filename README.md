@@ -8,7 +8,7 @@
 Before an agent spends a user's money, PayTrust decides <b>ALLOW</b>, <b>ASK_USER</b> or <b>DENY</b> in milliseconds, with the evidence for every decision.</p>
 
 <p align="center"><a href="https://paytrust-rssd.onrender.com"><b>▶ Live: paytrust-rssd.onrender.com</b></a> · <a href="https://paytrust-rssd.onrender.com/docs">API docs</a><br />
-<sub>Free hosting (Render + Neon, Razorpay test mode): the first visit after a quiet spell takes about a minute to wake up. The console needs a sign-in; ask for a demo login.</sub></p>
+<sub>One click on <b>Explore the live demo</b>: read-only, no sign-up. Sample agents shop around the clock and every decision comes from the real engines. Free hosting (Render + Neon, Razorpay test mode), so the first visit after a quiet spell takes a minute or two to wake up.</sub></p>
 
 <p align="center">
   <img src="https://img.shields.io/github/actions/workflow/status/Sanskar1724/PayTrust_AI/ci.yml?branch=main" alt="CI" />
@@ -17,6 +17,21 @@ Before an agent spends a user's money, PayTrust decides <b>ALLOW</b>, <b>ASK_USE
   <img src="https://img.shields.io/badge/React-TypeScript-blue" alt="React" />
   <img src="https://img.shields.io/badge/PostgreSQL-Redis-336791" alt="PostgreSQL + Redis" />
 </p>
+
+<p align="center">
+  <a href="https://paytrust-rssd.onrender.com"><img src="assets/screenshot-overview.png" width="100%" alt="PayTrust console: every agent payment decision in the last 24 hours" /></a>
+</p>
+
+<table>
+<tr>
+<td width="50%"><img src="assets/screenshot-attack.png" alt="A payment to a gambling site disguised as electronics, denied with its evidence" /></td>
+<td width="50%"><img src="assets/screenshot-payments.png" alt="Payments arriving live, and a retry loop stopped as its risk climbs" /></td>
+</tr>
+<tr>
+<td><sub>An agent tries to pay a gambling site while claiming "electronics". Denied in 4 ms, with every reason scored.</sub></td>
+<td><sub>Payments arriving live, and an agent stuck in a retry loop: allowed, then asked, then denied as its risk climbs.</sub></td>
+</tr>
+</table>
 
 ---
 

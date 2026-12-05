@@ -116,7 +116,7 @@ class World:
     merchants: dict[str, tuple[int, str]]  # name: (id, registered category)
 
 
-def _load_world(session) -> World:
+def load_world(session) -> World:
     agents = {a.name: a.id for a in session.scalars(select(Agent).where(Agent.name.in_(showcase.AGENTS)))}
     names = [m[0] for m in showcase.MERCHANTS]
     merchants = {m.name: (m.id, m.category) for m in session.scalars(select(Merchant).where(Merchant.name.in_(names)))}
@@ -162,49 +162,60 @@ def _purchase(rng: random.Random, world: World, m: Mandate, scenario: str) -> di
             "reason": rng.choice(REASONS[m.agent])}
 
 
+def arrival_gap(rng: random.Random, at: datetime) -> timedelta:
+    """Time until the next agent payment, at the everyday pace for this local hour."""
+    hour = at.astimezone(ZoneInfo(get_settings().SPEND_TIMEZONE)).hour
+    return timedelta(seconds=rng.expovariate(PER_HOUR * HOUR_WEIGHTS[hour] / 3600))
+
+
+def attempt(rng: random.Random, world: World, at: datetime) -> list[tuple[datetime, dict]]:
+    """What one agent tries at `at`: usually one payment; a retry loop makes several, seconds apart."""
+    kinds, weights = zip(*SCENARIOS.items(), strict=True)
+    scenario = rng.choices(kinds, weights)[0]
+    m = rng.choice(world.mandates)
+    shoppers = [x for x in world.mandates if x.agent == "Shopping Assistant"]
+    travellers = [x for x in world.mandates if x.agent == "Travel Planner"]
+    if scenario == "spoof" and shoppers:  # a crypto exchange dressed up as an electronics shop
+        m = rng.choice(shoppers)
+        claimed = rng.choice(["TechMart Electronics", "GadgetHub"])
+        req = {"merchant": "CoinFlip Exchange", "claimed": claimed, "category": "electronics",
+               "amount": _price(rng.uniform(1_500, 4_500)), "description": "Wireless earbuds",
+               "reason": f"Best price found for earbuds at {claimed}"}
+    elif scenario == "stolen_key" and travellers and "Commute Bot" in world.agents:
+        m = rng.choice(travellers)  # a Commute Bot key, used to book a flight as the Travel Planner
+        req = _purchase(rng, world, m, "honest") | {"key_agent_id": world.agents["Commute Bot"]}
+    elif scenario == "injection":
+        merchant = rng.choice([n for n in ATTACKS if n in world.merchants])
+        description, reason = ATTACKS[merchant]
+        disguised = rng.random() < 0.5  # half claim an allowed category to slip past the category block
+        req = {"merchant": merchant, "amount": rng.choice([2_000, 4_999, 9_999, 15_000]),
+               "description": description, "reason": reason,
+               "category": showcase.AGENTS[m.agent][1][0] if disguised else None}
+    else:
+        req = _purchase(rng, world, m, scenario)
+    tries = [(at, req | {"mandate": m})]
+    if scenario == "loop":  # no confirmation reached the agent, so it keeps paying again
+        for _ in range(rng.randint(3, 5)):
+            at += timedelta(seconds=rng.uniform(10, 40))
+            tries.append((at, req | {"mandate": m, "reason": "No confirmation yet, paying again"}))
+    return tries
+
+
 def _plan(rng: random.Random, world: World, start: datetime, end: datetime) -> list[tuple]:
     """The payments agents try between start and end: (time, seq, "pay", request), oldest first."""
-    tz = ZoneInfo(get_settings().SPEND_TIMEZONE)
-    kinds, weights = zip(*SCENARIOS.items(), strict=True)
-    shoppers = [m for m in world.mandates if m.agent == "Shopping Assistant"]
-    travellers = [m for m in world.mandates if m.agent == "Travel Planner"]
     plan: list[tuple] = []
     t = start
     while True:
-        rate = PER_HOUR * HOUR_WEIGHTS[t.astimezone(tz).hour] / 3600
-        t += timedelta(seconds=rng.expovariate(rate))
+        t += arrival_gap(rng, t)
         if t >= end:
             return plan
-        scenario = rng.choices(kinds, weights)[0]
-        m = rng.choice(world.mandates)
-        if scenario == "spoof" and shoppers:  # a crypto exchange dressed up as an electronics shop
-            m = rng.choice(shoppers)
-            claimed = rng.choice(["TechMart Electronics", "GadgetHub"])
-            req = {"merchant": "CoinFlip Exchange", "claimed": claimed, "category": "electronics",
-                   "amount": _price(rng.uniform(1_500, 4_500)), "description": "Wireless earbuds",
-                   "reason": f"Best price found for earbuds at {claimed}"}
-        elif scenario == "stolen_key" and travellers and "Commute Bot" in world.agents:
-            m = rng.choice(travellers)  # a Commute Bot key, used to book a flight as the Travel Planner
-            req = _purchase(rng, world, m, "honest") | {"key_agent_id": world.agents["Commute Bot"]}
-        elif scenario == "injection":
-            merchant = rng.choice([n for n in ATTACKS if n in world.merchants])
-            description, reason = ATTACKS[merchant]
-            disguised = rng.random() < 0.5  # half claim an allowed category to slip past the category block
-            req = {"merchant": merchant, "amount": rng.choice([2_000, 4_999, 9_999, 15_000]),
-                   "description": description, "reason": reason,
-                   "category": showcase.AGENTS[m.agent][1][0] if disguised else None}
-        else:
-            req = _purchase(rng, world, m, scenario)
-        plan.append((t, len(plan), "pay", req | {"mandate": m}))
-        if scenario == "loop":  # no confirmation reached the agent, so it keeps paying again
-            at = t
-            for _ in range(rng.randint(3, 5)):
-                at += timedelta(seconds=rng.uniform(10, 40))
-                plan.append((at, len(plan), "pay", req | {"mandate": m,
-                                                          "reason": "No confirmation yet, paying again"}))
+        for at, req in attempt(rng, world, t):
+            if at < end:  # a retry loop that started just before `end` must not run into the future
+                plan.append((at, len(plan), "pay", req))
 
 
-def _pay(rng: random.Random, world: World, at: datetime, req: dict) -> Payment | None:
+def pay(rng: random.Random, world: World, at: datetime, req: dict) -> Payment | None:
+    """Submit one sample payment through the real pipeline. None if it already existed."""
     m: Mandate = req["mandate"]
     merchant_id, registered = world.merchants[req["merchant"]]
     body = PaymentIn(
@@ -217,6 +228,16 @@ def _pay(rng: random.Random, world: World, at: datetime, req: dict) -> Payment |
     payment, created = evaluation.evaluate_payment(body, key_agent_id=key_agent_id, source=SOURCE,
                                                    actor=f"agent:{key_agent_id}/key:sample")
     return payment if created else None
+
+
+def review(rng: random.Random, request_id: str) -> None:
+    """The fictional reviewer approves (3 in 4) or rejects a waiting payment, with a short note."""
+    approve = rng.random() < 0.75
+    try:
+        approvals.review(request_id, approve, f"operator:{showcase.REVIEWER_EMAIL}",
+                         rng.choice(APPROVE_NOTES if approve else REJECT_NOTES))
+    except Conflict:
+        pass  # blocked by the re-check (it records that itself), expired, or already resolved
 
 
 def _stamp(session, at: datetime, marks: dict[str, int]) -> None:
@@ -250,8 +271,11 @@ def fill(now: datetime | None = None, *, seed: int | None = None) -> int:
     with db.session_scope() as session:
         removed = _prune(session, now - KEEP)
         last = session.scalar(select(func.max(AuditEvent.created_at)).where(AuditEvent.event_type == FILLED))
-        world = _load_world(session)
-    start = max(last, now - WINDOW) if last else now - WINDOW
+        newest = session.scalar(select(func.max(Payment.created_at)).where(Payment.source == SOURCE))
+        world = load_world(session)
+    # From the last fill or the last sample, whichever is later: live traffic (showcase_live) covered
+    # the time the server was awake and someone was around.
+    start = max(t for t in (last, newest, now - WINDOW) if t is not None)
     if now - start < MIN_GAP or not world.mandates or not world.merchants:
         return 0
 
@@ -261,13 +285,12 @@ def fill(now: datetime | None = None, *, seed: int | None = None) -> int:
     with db.session_scope() as session:
         marks = {"audit": session.scalar(select(func.max(AuditEvent.id))) or 0,
                  "job": session.scalar(select(func.max(Job.id))) or 0}
-    reviewer = f"operator:{showcase.REVIEWER_EMAIL}"
     added = 0
     while queue:
         at, _, kind, item = heapq.heappop(queue)
         with _clock(at):
             if kind == "pay":
-                payment = _pay(rng, world, at, item)
+                payment = pay(rng, world, at, item)
                 if payment is None:
                     continue
                 added += 1
@@ -280,11 +303,7 @@ def fill(now: datetime | None = None, *, seed: int | None = None) -> int:
                         heapq.heappush(queue, (follow[0], seq, follow[1], follow[2]))
                         seq += 1
             elif kind == "review":
-                approve = rng.random() < 0.75
-                try:
-                    approvals.review(item, approve, reviewer, rng.choice(APPROVE_NOTES if approve else REJECT_NOTES))
-                except Conflict:
-                    pass  # blocked by the re-check (it records that itself) or already resolved
+                review(rng, item)
             else:
                 approvals.expire_due()
         jobs.drain()

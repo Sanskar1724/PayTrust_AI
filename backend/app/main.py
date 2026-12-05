@@ -26,7 +26,7 @@ from app.errors import AppError
 from app.log import configure_logging, get_logger, get_request_id, set_request_id
 from app.metrics import HTTP_LATENCY, HTTP_REQUESTS
 from app.models import Role
-from app.services import approvals, jobs, seed, showcase, tasks
+from app.services import approvals, jobs, seed, showcase, showcase_live, tasks
 from app.services.events import bus
 from app.services.security import decode_access_token
 
@@ -55,6 +55,17 @@ async def _expiry_sweeper() -> None:
             logger.exception("Approval expiry sweep failed")
 
 
+async def _showcase_traffic() -> None:
+    """SHOWCASE=true: sample agent payments while the server is awake, faster while someone watches."""
+    live = showcase_live.LiveTraffic()
+    while True:
+        await asyncio.sleep(showcase_live.TICK_SECONDS)
+        try:
+            await run_in_threadpool(live.tick, None, showcase_live.someone_watching())
+        except Exception:
+            logger.exception("Showcase live traffic failed")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     s = get_settings()
@@ -71,6 +82,7 @@ async def lifespan(app: FastAPI):
     fail_interrupted_runs()
     bus.start(s.REDIS_URL)
     sweeper = asyncio.create_task(_expiry_sweeper())
+    traffic = asyncio.create_task(_showcase_traffic()) if s.SHOWCASE else None
     if s.JOBS_WORKER_IN_APP:
         jobs.start_worker()  # orders, AI explanations and callbacks queued in the jobs table
     logger.info(f"{s.APP_NAME} {s.APP_VERSION} started ({s.ENVIRONMENT}, {'sqlite' if s.is_sqlite else 'postgres'})")
@@ -78,6 +90,8 @@ async def lifespan(app: FastAPI):
         yield
     finally:
         sweeper.cancel()
+        if traffic:
+            traffic.cancel()
         jobs.stop_worker()
         bus.stop()
         tasks.shutdown()

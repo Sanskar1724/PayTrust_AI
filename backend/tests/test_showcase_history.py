@@ -68,9 +68,9 @@ def test_a_second_run_right_away_adds_nothing(world):
 
 def test_after_a_nap_only_the_missed_hours_are_filled(world):
     start = utcnow().replace(hour=6, minute=0, second=0, microsecond=0)  # 11:30 in India: a busy hour follows
-    first = showcase_history.fill(now=start)
+    first = showcase_history.fill(now=start, seed=1)
 
-    added = showcase_history.fill(now=start + timedelta(hours=3))
+    added = showcase_history.fill(now=start + timedelta(hours=3), seed=2)  # seeded: about 58 on average
 
     assert 10 <= added <= 80
     new = [p for p in _samples() if p.created_at > start]
