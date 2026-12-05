@@ -91,6 +91,7 @@ def _order_dead(job: JobContext, error: str, permanent: bool) -> None:
 @jobs.handler(ORDER_CREATE, on_dead=_order_dead)
 def create_order(job: JobContext) -> None:
     from app.services import razorpay
+    from app.services.showcase_history import SOURCE as SAMPLE
 
     request_id, notify = job.payload["request_id"], bool(job.payload.get("notify"))
     with session_scope() as session:
@@ -101,6 +102,7 @@ def create_order(job: JobContext) -> None:
             needs_order, amount = False, 0
         else:
             needs_order, amount = True, payment.amount
+        sample = payment.source == SAMPLE  # showcase traffic is fictional: its orders never reach Razorpay
     if not needs_order:
         if notify:  # order already exists (e.g. a retried job): still make sure the agent hears back
             with session_scope() as session:
@@ -108,7 +110,7 @@ def create_order(job: JobContext) -> None:
             jobs.kick()
         return
     # The PayTrust request_id is the Razorpay receipt, so a retry after a lost response is traceable.
-    order = razorpay.create_order(request_id, amount, {"paytrust_request_id": request_id})
+    order = razorpay.create_order(request_id, amount, {"paytrust_request_id": request_id}, simulated=sample)
     _store_order(request_id, order, "ORDER_CREATED", notify)
 
 

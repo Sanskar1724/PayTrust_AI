@@ -5,6 +5,8 @@
   days, user budgets). Built once; later starts find it and add nothing.
 * A one-click visitor account: a viewer, so it can look at everything and change nothing. It has a
   random, never-shown password, so the only way in is the demo button (POST /v1/auth/demo).
+* A fictional reviewer who answers the sample approvals (services/showcase_history.py). It can't sign in
+  either: random, never-shown password.
 
 Everything here is fictional: names, @example.com addresses (a reserved domain) and merchants.
 """
@@ -24,6 +26,8 @@ logger = get_logger("showcase")
 
 VISITOR_EMAIL = "demo@example.com"
 VISITOR_NAME = "Demo visitor"
+REVIEWER_EMAIL = "rohan.ops@example.com"
+REVIEWER_NAME = "Rohan Mehta"
 BLOCKED = ["gambling", "financial_products"]
 
 AGENTS = {  # categories come from schemas.CATEGORIES
@@ -144,6 +148,9 @@ def setup(session: Session) -> None:
         added += 1
 
     visitor(session)
+    if session.scalar(select(Operator).where(Operator.email == REVIEWER_EMAIL)) is None:
+        session.add(Operator(email=REVIEWER_EMAIL, name=REVIEWER_NAME, role=Role.REVIEWER,
+                             password_hash=hash_password(secrets.token_urlsafe(32))))
     session.flush()
     if added:
         logger.info(f"Showcase world: added {added} payers and their policies")

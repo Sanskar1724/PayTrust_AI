@@ -46,10 +46,12 @@ def _credentials() -> tuple[str, str]:
     return s.RAZORPAY_KEY_ID, s.RAZORPAY_KEY_SECRET
 
 
-def create_order(request_id: str, amount_inr: int, notes: dict[str, str] | None = None) -> dict[str, Any]:
-    """Create (or simulate) an order. The PayTrust request_id is the receipt, so retries are traceable."""
+def create_order(request_id: str, amount_inr: int, notes: dict[str, str] | None = None,
+                 simulated: bool = False) -> dict[str, Any]:
+    """Create (or simulate) an order. The PayTrust request_id is the receipt, so retries are traceable.
+    `simulated=True` never calls Razorpay, whatever RAZORPAY_MODE says (showcase sample payments)."""
     s = get_settings()
-    if s.RAZORPAY_MODE == "simulated":
+    if simulated or s.RAZORPAY_MODE == "simulated":
         digest = hashlib.sha256(request_id.encode()).hexdigest()[:14]
         return {
             "id": f"order_sim_{digest}",

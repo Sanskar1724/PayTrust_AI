@@ -1,6 +1,6 @@
 # Deployment
 
-PayTrust ships as **one Docker image** (`Dockerfile`). On start it runs migrations and creates the first admin (`python -m app.cli init`), then serves the API and the console on `$PORT`.
+PayTrust ships as **one Docker image** (`Dockerfile`). On start it runs migrations and creates the first admin (`python -m app.cli init`), fills a public demo's sample traffic when `SHOWCASE=true` (`python -m app.cli showcase`), then serves the API and the console on `$PORT`.
 
 ## What production needs
 
@@ -47,6 +47,7 @@ python -m app.cli init                                     # migrate + bootstrap
 PAYTRUST_PASSWORD=... python -m app.cli create-operator ops@company.com "Ops" reviewer
 python -m app.cli worker                                   # dedicated job worker (with JOBS_WORKER_IN_APP=false on web)
 python -m app.cli drain                                    # run every due background job once, then exit
+python -m app.cli showcase                                 # SHOWCASE=true: fill the last 24 hours of sample traffic
 alembic revision --autogenerate -m "describe change"       # new migration after model changes
 ```
 
@@ -61,7 +62,7 @@ A public demo instance for $0: [Render](https://render.com)'s free web service r
 3. Render builds the Docker image and starts it. `PUBLIC_BASE_URL` and `CORS_ALLOW_ORIGINS` default to the service's own `https://….onrender.com` address (`RENDER_EXTERNAL_URL`).
 4. In Razorpay (test mode) add a webhook to `https://….onrender.com/v1/webhooks/razorpay` with the same secret and the events `payment.captured`, `payment.failed`, `order.paid`, `refund.processed`.
 
-Free-plan limits: the service sleeps after 15 minutes without traffic, and the first request after that takes about a minute (Razorpay retries webhooks it couldn't deliver). It has 512 MB of memory, so `WEB_CONCURRENCY=1`. Resend's free plan only delivers to the address you signed up with, so give a demo user that address to try approval emails.
+Free-plan limits: the service sleeps after 15 minutes without traffic, and the first request after that takes about a minute (Razorpay retries webhooks it couldn't deliver). With `SHOWCASE=true` each start first fills the hours the service slept with sample traffic (at most 24 hours) before serving, so the demo never opens empty. It has 512 MB of memory, so `WEB_CONCURRENCY=1`. Resend's free plan only delivers to the address you signed up with, so give a demo user that address to try approval emails.
 
 ## Hosting options
 

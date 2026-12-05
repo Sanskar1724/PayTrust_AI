@@ -10,6 +10,9 @@ if [ -n "${RENDER_EXTERNAL_URL:-}" ]; then
 fi
 
 python -m app.cli init
+# A public demo (SHOWCASE=true) shows the last 24 hours of agent traffic: fill what's missing before
+# serving. A failure here must not keep the service down.
+python -m app.cli showcase || echo "showcase history skipped: the fill failed (see above)"
 
 exec uvicorn app.main:app \
     --host 0.0.0.0 \

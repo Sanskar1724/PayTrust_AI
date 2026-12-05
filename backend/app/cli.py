@@ -6,6 +6,8 @@
                                                # (set JOBS_WORKER_IN_APP=false on the web servers;
                                                # use REDIS_URL so job updates reach the live feed)
     python -m app.cli drain                    # run every due job once, then exit
+    python -m app.cli showcase                 # SHOWCASE=true: fill the demo's last 24 hours with
+                                               # sample agent traffic (run before the server starts)
 """
 from __future__ import annotations
 
@@ -72,6 +74,16 @@ def drain() -> None:
     logger.info(f"Ran {jobs.drain()} due job(s)")
 
 
+def showcase() -> None:
+    from app.services import showcase_history
+
+    if not get_settings().SHOWCASE:
+        logger.info("SHOWCASE is off: no sample traffic")
+        return
+    db.init_engine()
+    showcase_history.fill()
+
+
 def main() -> None:
     s = get_settings()
     configure_logging(s.LOG_LEVEL, s.LOG_JSON)
@@ -84,6 +96,7 @@ def main() -> None:
     op.add_argument("role", choices=["admin", "reviewer", "viewer"])
     sub.add_parser("worker", help="Run the background job worker")
     sub.add_parser("drain", help="Run every due background job once")
+    sub.add_parser("showcase", help="Fill the demo's last 24 hours with sample agent traffic (SHOWCASE=true)")
     args = parser.parse_args()
     if args.command == "init":
         init()
@@ -91,6 +104,8 @@ def main() -> None:
         worker()
     elif args.command == "drain":
         drain()
+    elif args.command == "showcase":
+        showcase()
     else:
         create_operator(args.email, args.name, args.role)
 

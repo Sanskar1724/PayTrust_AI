@@ -41,7 +41,7 @@ export function Overview() {
               <ResponsiveContainer>
                 <BarChart data={s.series} margin={{ left: -20, right: 8, top: 8 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-                  <XAxis dataKey="hour" tickFormatter={(h: string) => h.slice(11, 16)} tick={{ fontSize: 11, fill: "#64748b" }} interval={3} />
+                  <XAxis dataKey="hour" tickFormatter={(h: string) => new Date(h).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })} tick={{ fontSize: 11, fill: "#64748b" }} interval={3} />
                   <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#64748b" }} />
                   <Tooltip cursor={{ fill: "#f1f5f9" }} labelFormatter={(h) => new Date(String(h)).toLocaleString("en-IN", { hour: "numeric", day: "numeric", month: "short" })} />
                   <Legend wrapperStyle={{ fontSize: 12 }} iconType="circle" />

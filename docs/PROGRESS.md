@@ -122,8 +122,8 @@ Building a product and *showing* it are different jobs. A visitor decides in sec
 | Phase | What a visitor gets | Status |
 |---|---|---|
 | A | **Explore the live demo** button: one click, read-only, no sign-up. A rich world: 40 payers, 4 agents (Shopping Assistant, Travel Planner, Grocery Genie, Commute Bot), 15 merchants, 76 policies using every rule type, 13 user budgets | ✅ built and tested (5 new tests, 229 in all); checked in a browser on a local copy |
-| B | **Always-full 24 hours**: when the site wakes up, it replays the hours it slept with realistic traffic (quiet nights, busy evenings), including reviewer approvals and real attacks (fake merchant names, loops, prompt injection, a stolen key) | ⬜ next |
-| C | **Live traffic while someone watches**, and dashboard screenshots in the README and profile | ⬜ |
+| B | **Always-full 24 hours**: when the site wakes up, it replays the hours it slept with realistic traffic (quiet nights, busy evenings), including reviewer approvals and real attacks (fake merchant names, loops, prompt injection, a stolen key) | ✅ built and tested (5 new tests, 234 in all). Locally: ~290 payments for a full day in 4 to 8 s, about 57% allowed / 14% asked / 29% denied; a restart adds nothing; sample orders never reach Razorpay; nobody is emailed. Also fixed: the Overview chart's hour labels were in UTC, now local time |
+| C | **Live traffic while someone watches**, and dashboard screenshots in the README and profile | ⬜ next |
 
 ## 7. What I need from you
 
