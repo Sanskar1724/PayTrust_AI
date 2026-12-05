@@ -55,6 +55,9 @@ def test_a_fresh_demo_gets_a_full_day_of_real_decisions(world):
         oldest = session.scalar(select(func.min(AuditEvent.created_at)).where(
             AuditEvent.request_id.like(f"{showcase_history.PREFIX}%")))
     assert oldest < now - timedelta(hours=20)
+    with db.session_scope() as session:  # the fill says what it did, and how long it took
+        marker = session.scalar(select(AuditEvent).where(AuditEvent.event_type == showcase_history.FILLED))
+        assert marker.data["payments"] == created and marker.data["seconds"] >= 0
 
 
 def test_a_second_run_right_away_adds_nothing(world):

@@ -75,12 +75,13 @@ def drain() -> None:
 
 
 def showcase() -> None:
-    from app.services import showcase_history
+    from app.services import ai, showcase_history
 
     if not get_settings().SHOWCASE:
         logger.info("SHOWCASE is off: no sample traffic")
         return
     db.init_engine()
+    ai._investigator = ai.Investigator(providers=[])  # built-in explanations: no AI calls slowing the start
     showcase_history.fill()
 
 

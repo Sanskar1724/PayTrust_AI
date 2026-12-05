@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import heapq
 import random
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -244,6 +245,7 @@ def _prune(session, before: datetime) -> int:
 def fill(now: datetime | None = None, *, seed: int | None = None) -> int:
     """Add sample traffic for the time since the last fill (at most WINDOW). Returns payments added."""
     now = now or utcnow()
+    started = time.perf_counter()
     rng = random.Random(seed)
     with db.session_scope() as session:
         removed = _prune(session, now - KEEP)
@@ -290,10 +292,12 @@ def fill(now: datetime | None = None, *, seed: int | None = None) -> int:
             _stamp(session, at, marks)
 
     with db.session_scope() as session:
-        audit.record(session, "system", FILLED, None, payments=added, since=start.isoformat(), removed=removed)
+        seconds = round(time.perf_counter() - started, 1)
+        audit.record(session, "system", FILLED, None, payments=added, since=start.isoformat(), removed=removed,
+                     seconds=seconds)
         session.flush()
         session.execute(update(AuditEvent).where(AuditEvent.id > marks["audit"], AuditEvent.event_type == FILLED)
                         .values(created_at=now))
-    logger.info(f"Showcase history: added {added} sample payments since {start:%Y-%m-%d %H:%M} UTC, "
-                f"removed {removed} older than {KEEP.days} days")
+    logger.info(f"Showcase history: added {added} sample payments since {start:%Y-%m-%d %H:%M} UTC "
+                f"in {seconds}s, removed {removed} older than {KEEP.days} days")
     return added
