@@ -7,12 +7,16 @@
   random, never-shown password, so the only way in is the demo button (POST /v1/auth/demo).
 * A fictional reviewer who answers the sample approvals (services/showcase_history.py). It can't sign in
   either: random, never-shown password.
+* Read-only accounts see real email addresses masked ("s***@gmail.com") in every JSON response
+  (`mask_emails`, applied by main.ShowcasePrivacyMiddleware): the team's own sign-ins and reviews
+  show up in the audit log, and a public demo must not publish them.
 
 Everything here is fictional: names, @example.com addresses (a reserved domain) and merchants.
 """
 from __future__ import annotations
 
 import random
+import re
 import secrets
 
 from sqlalchemy import select
@@ -154,6 +158,17 @@ def setup(session: Session) -> None:
     session.flush()
     if added:
         logger.info(f"Showcase world: added {added} payers and their policies")
+
+
+_EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")
+
+
+def mask_emails(text: str) -> str:
+    """Hide real addresses ("s***@gmail.com"); the fictional @example.com ones stay readable."""
+    def _mask(match: re.Match) -> str:
+        local, domain = match.group(0).split("@", 1)
+        return match.group(0) if domain.lower() == "example.com" else f"{local[0]}***@{domain}"
+    return _EMAIL.sub(_mask, text)
 
 
 def visitor(session: Session) -> Operator:

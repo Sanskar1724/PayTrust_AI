@@ -8,6 +8,7 @@ from app import db
 from app.config import get_settings
 from app.models import Agent, Merchant, Policy, User
 from app.services import showcase
+from tests.conftest import ADMIN, payment
 
 PLAYGROUND = {"request_id": "pg_demo_1", "user_id": 1, "agent_id": 1, "merchant_id": 2,
               "merchant_name": "BookHaven", "amount": 500, "category": "books"}
@@ -82,3 +83,20 @@ def test_the_demo_visitor_can_look_but_not_touch(client, showcase_on):
     # A second visitor gets the same read-only account, not a new one.
     again = client.post("/v1/auth/demo").json()["operator"]
     assert again["id"] == resp.json()["operator"]["id"]
+
+
+def test_demo_visitors_never_see_real_email_addresses(client, showcase_on, admin_headers, agent_key):
+    with db.session_scope() as session:
+        session.get(User, 1).email = "owner.real@gmail.com"  # a payer with a real inbox, for approval emails
+    pending = client.post("/v1/payments", json=payment(amount=40_000), headers=agent_key).json()
+    assert pending["decision"] == "ASK_USER"
+    assert client.post(f"/v1/payments/{pending['request_id']}/approve", headers=admin_headers).status_code == 200
+    visitor = {"Authorization": f"Bearer {client.post('/v1/auth/demo').json()['access_token']}"}
+
+    paths = ["/v1/audit", "/v1/payments", f"/v1/payments/{pending['request_id']}", "/v1/users", "/v1/policies"]
+    seen = " ".join(client.get(path, headers=visitor).text for path in paths)
+
+    assert ADMIN[0] not in seen and "owner.real@gmail.com" not in seen
+    assert "a***@paytrust.local" in seen and "o***@gmail.com" in seen  # still clear that someone acted
+    assert "rohan@example.com" in seen  # the fictional people keep their addresses
+    assert ADMIN[0] in client.get("/v1/audit", headers=admin_headers).text  # the team still sees everything

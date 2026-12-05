@@ -125,7 +125,7 @@ Building a product and *showing* it are different jobs. A visitor decides in sec
 | B | **Always-full 24 hours**: when the site wakes up, it replays the hours it slept with realistic traffic (quiet nights, busy evenings), including reviewer approvals and real attacks (fake merchant names, loops, prompt injection, a stolen key) | ✅ built and tested (5 new tests, 234 in all). Locally: ~290 payments for a full day in 4 to 8 s, about 57% allowed / 14% asked / 29% denied; a restart adds nothing; sample orders never reach Razorpay; nobody is emailed. Also fixed: the Overview chart's hour labels were in UTC, now local time. **Live since 2026-12-05** (needed `SHOWCASE=true` set by hand in Render's Environment tab): first fill 257 payments in 43.8 s on Neon, so a wake-up after a day or more asleep takes about 45 s longer |
 | C | **Live traffic while someone watches**, and dashboard screenshots in the README and profile | ⬜ next |
 
-Open: the audit log shows operators' real email addresses to demo visitors (the admin's own actions). Masking them for viewers is the proposed fix.
+Fixed 2026-12-05: the live audit log showed the admin's real email address to demo visitors (their own sign-ins). Read-only accounts on a showcase instance now see real addresses masked (`s***@gmail.com`) in every API response; admins still see everything.
 
 ## 7. What I need from you
 

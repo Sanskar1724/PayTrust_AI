@@ -25,8 +25,10 @@ from app.config import REPO_DIR, get_settings
 from app.errors import AppError
 from app.log import configure_logging, get_logger, get_request_id, set_request_id
 from app.metrics import HTTP_LATENCY, HTTP_REQUESTS
-from app.services import approvals, jobs, seed, tasks
+from app.models import Role
+from app.services import approvals, jobs, seed, showcase, tasks
 from app.services.events import bus
+from app.services.security import decode_access_token
 
 logger = get_logger("app")
 EXPIRY_SWEEP_SECONDS = 30
@@ -79,6 +81,47 @@ async def lifespan(app: FastAPI):
         jobs.stop_worker()
         bus.stop()
         tasks.shutdown()
+
+
+class ShowcasePrivacyMiddleware:
+    """SHOWCASE=true: read-only accounts (the public demo button) get real email addresses masked in
+    every JSON response, whichever endpoint and field they come from. Pure ASGI, like the one below."""
+
+    def __init__(self, app: ASGIApp):
+        self.app = app
+
+    @staticmethod
+    def _read_only(scope: Scope) -> bool:
+        auth = dict(scope.get("headers") or []).get(b"authorization", b"").decode("latin-1")
+        if not auth.lower().startswith("bearer "):
+            return False
+        claims = decode_access_token(auth[7:].strip())
+        return bool(claims) and claims.get("role") == Role.VIEWER
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or not get_settings().SHOWCASE or not self._read_only(scope):
+            await self.app(scope, receive, send)
+            return
+        held: dict = {}  # the response start, kept back until the whole JSON body is known
+        chunks: list[bytes] = []
+
+        async def send_wrapper(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                if dict(message.get("headers") or []).get(b"content-type", b"").startswith(b"application/json"):
+                    held["start"] = message
+                    return
+            elif message["type"] == "http.response.body" and "start" in held:
+                chunks.append(message.get("body", b""))
+                if message.get("more_body"):
+                    return
+                body = showcase.mask_emails(b"".join(chunks).decode()).encode()
+                headers = [(k, v) for k, v in held["start"]["headers"] if k.lower() != b"content-length"]
+                await send(held["start"] | {"headers": headers + [(b"content-length", str(len(body)).encode())]})
+                await send({"type": "http.response.body", "body": body})
+                return
+            await send(message)
+
+        await self.app(scope, receive, send_wrapper)
 
 
 class RequestContextMiddleware:
@@ -144,6 +187,7 @@ def create_app(manage_schema: bool = True) -> FastAPI:
                        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
                        allow_headers=["Authorization", "Content-Type", "X-API-Key", "X-Request-ID"],
                        expose_headers=["X-Request-ID", "Retry-After"])
+    app.add_middleware(ShowcasePrivacyMiddleware)
     app.add_middleware(RequestContextMiddleware)
 
     @app.exception_handler(AppError)
