@@ -7,6 +7,9 @@
 <p align="center"><strong>Payment authorization for AI agents.</strong><br />
 Before an agent spends a user's money, PayTrust decides <b>ALLOW</b>, <b>ASK_USER</b> or <b>DENY</b> in milliseconds, with the evidence for every decision.</p>
 
+<p align="center"><a href="https://paytrust-rssd.onrender.com"><b>▶ Live: paytrust-rssd.onrender.com</b></a> · <a href="https://paytrust-rssd.onrender.com/docs">API docs</a><br />
+<sub>Free hosting (Render + Neon, Razorpay test mode): the first visit after a quiet spell takes about a minute to wake up. The console needs a sign-in; ask for a demo login.</sub></p>
+
 <p align="center">
   <img src="https://img.shields.io/github/actions/workflow/status/Sanskar1724/PayTrust_AI/ci.yml?branch=main" alt="CI" />
   <img src="https://img.shields.io/badge/License-MIT-green" alt="MIT" />
@@ -65,7 +68,7 @@ Version **2.3.0**. Full plan and details: [docs/PROGRESS.md](docs/PROGRESS.md).
 | Python SDK + MCP server | ✅ done |
 | Approval by the paying user (signed link + email) | ✅ done, verified live with Resend |
 | Real money flow with Razorpay test mode (PAID / FAILED / REFUNDED via webhooks) | ✅ done, verified live with Razorpay test mode |
-| Free public deployment | ⏳ next |
+| Free public deployment | ✅ live at [paytrust-rssd.onrender.com](https://paytrust-rssd.onrender.com) (Render + Neon, Singapore) |
 | Multi-tenant workspaces, ML trained on reviewer decisions | 🗓️ planned |
 
 ### Verified live (Dec 2026)
