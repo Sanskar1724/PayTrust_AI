@@ -2,7 +2,7 @@
 
 A plain-language record of what has been changed in PayTrust, why, and what comes next. Updated at the end of every phase.
 
-*Last updated: 2026-12-03 · ⑤ real emails and ⑥ real money flow verified live with Resend + Razorpay test mode (on `main`); next: free live deploy*
+*Last updated: 2026-12-05 · ⑤ real emails and ⑥ real money flow verified live with Resend + Razorpay test mode; free-deploy files (Render + Neon) ready on `main`; next: you create the free Neon and Render accounts*
 
 ---
 
@@ -112,7 +112,7 @@ Each new rule has its own violation code (for example `weekly_limit_exceeded`, `
 |---|---|---|---|---|
 | 1 | **Real emails** for ⑤ | the approval link reaches a real inbox | a free Resend key in `.env` | ✅ verified live 2026-12-03: real email via Resend, opened on a phone through the tunnel, approved → APPROVED by `user:1` → real Razorpay test order |
 | 2 | **⑥ Real money flow**: Razorpay webhooks move payments to PAID / FAILED / REFUNDED; limits count captured money | completes the story: decide → pay → paid | Razorpay **test** keys + `cloudflared`, only for the final live check | ✅ built (2026-12-03): 16 new tests, 220 in all; a code review found 1 important issue (a failed attempt freed budget an agent could reuse) and 3 smaller ones, all fixed. ✅ Verified live 2026-12-03: real test order → paid with Razorpay test netbanking → `payment.captured` webhook through cloudflared → PAID; the extra `order.paid` did not double-record |
-| 3 | **Free live deploy** (Render + Neon) | a link on the resume that interviewers can click | you create the free accounts | ⬜ |
+| 3 | **Free live deploy** (Render + Neon) | a link on the resume that interviewers can click | you create the free accounts | 🟡 files ready (2026-12-05): `render.yaml` blueprint, Neon's `postgresql://` links accepted, Render's own https address used for links and CORS, guide in `docs/DEPLOYMENT.md` ("Free: Render + Neon"). Waiting on your free Neon + Render accounts |
 | 4 | **Stop adding features** | ⑨ workspaces, ⑩ ML and the business docs stay optional, for later or only if a real need appears | — | — |
 
 ## 7. What I need from you
