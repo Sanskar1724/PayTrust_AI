@@ -7,6 +7,7 @@ interface AuthState {
   operator: Operator | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
+  demoLogin: () => Promise<void>;
   logout: () => void;
   can: (role: Role) => boolean;
 }
@@ -43,15 +44,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setOperator(res.operator);
   }, []);
 
+  // Demo instances only: a shared read-only visitor account, no password.
+  const demoLogin = useCallback(async () => {
+    const res = await api<{ access_token: string; operator: Operator }>("/v1/auth/demo", { method: "POST" });
+    setToken(res.access_token);
+    setOperator(res.operator);
+  }, []);
+
   const value = useMemo<AuthState>(
     () => ({
       operator,
       loading,
       login,
+      demoLogin,
       logout,
       can: (role) => (operator ? RANK[operator.role] >= RANK[role] : false),
     }),
-    [operator, loading, login, logout],
+    [operator, loading, login, demoLogin, logout],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

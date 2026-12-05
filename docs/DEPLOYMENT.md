@@ -21,6 +21,7 @@ CORS_ALLOW_ORIGINS=https://your-domain
 DATABASE_URL=postgresql+psycopg://...
 REDIS_URL=redis://...
 SEED_DEMO_DATA=false                   # true for a demo instance
+SHOWCASE=false                         # true only for a public demo: rich sample world + one-click read-only login
 WEB_CONCURRENCY=2                      # workers per container
 JOBS_WORKER_IN_APP=true                # run background jobs inside the web workers (default)
 RAZORPAY_MODE=simulated | test | live  # test/live need RAZORPAY_KEY_ID, _KEY_SECRET, _WEBHOOK_SECRET

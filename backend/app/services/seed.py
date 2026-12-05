@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.log import get_logger
 from app.models import Agent, Merchant, Operator, Policy, Role, User
+from app.services import showcase
 from app.services.security import hash_password, new_webhook_secret
 
 logger = get_logger("seed")
@@ -29,6 +30,8 @@ def bootstrap(session: Session) -> None:
         logger.info(f"Created bootstrap admin {s.ADMIN_EMAIL}")
     if s.SEED_DEMO_DATA and not session.scalar(select(func.count()).select_from(User)):
         seed_demo(session)
+    if s.SHOWCASE:
+        showcase.setup(session)
 
 
 def seed_demo(session: Session) -> None:

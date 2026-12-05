@@ -9,7 +9,7 @@ import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { useLive } from "../lib/live";
-import type { Stats } from "../lib/types";
+import type { DemoInfo, Stats } from "../lib/types";
 
 interface Item { to: string; label: string; icon: ReactNode; badge?: number; alert?: boolean }
 
@@ -19,6 +19,8 @@ export function Layout() {
   const [open, setOpen] = useState(false);
   const location = useLocation();
   const stats = useQuery({ queryKey: ["stats"], queryFn: () => api<Stats>("/v1/stats"), refetchInterval: 30_000 });
+  const demo = useQuery({ queryKey: ["demo"], queryFn: () => api<DemoInfo>("/v1/auth/demo"), staleTime: Infinity });
+  const isDemoVisitor = Boolean(demo.data?.enabled && operator?.email === demo.data.email);
   const pending = stats.data?.pending_approvals ?? 0;
   const deadJobs = stats.data?.jobs?.dead ?? 0;
 
@@ -130,6 +132,14 @@ export function Layout() {
           {connected ? "Live" : "Offline"}
         </div>
       </header>
+      {isDemoVisitor && (
+        <div className="border-b border-brand-100 bg-brand-50 px-4 py-2 text-center text-xs text-slate-700 sm:px-8">
+          <span className="font-semibold text-brand-700">Live demo</span> · read-only · sample agent traffic,
+          decided by PayTrust's real policy and risk engines ·{" "}
+          <a href="https://github.com/Sanskar1724/PayTrust_AI" target="_blank" rel="noreferrer"
+            className="font-medium text-brand-700 underline underline-offset-2">source on GitHub</a>
+        </div>
+      )}
       <main key={location.pathname} className="mx-auto max-w-7xl px-4 py-8 sm:px-8">
         <Outlet />
       </main>

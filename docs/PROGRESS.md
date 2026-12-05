@@ -115,6 +115,16 @@ Each new rule has its own violation code (for example `weekly_limit_exceeded`, `
 | 3 | **Free live deploy** (Render + Neon) | a link on the resume that interviewers can click | you create the free accounts | ✅ live 2026-12-05 at https://paytrust-rssd.onrender.com (`render.yaml` blueprint, Render + Neon both in Singapore). Checked from outside: `/health` reports production, `/ready` reaches the Neon database, the console loads with no errors, CORS allows only the site itself, a webhook with a wrong signature gets 401. Razorpay test webhook points at the live URL |
 | 4 | **Stop adding features** | ⑨ workspaces, ⑩ ML and the business docs stay optional, for later or only if a real need appears | — | — |
 
+### Showcase: the live demo at product level (agreed 2026-12-05)
+
+Building a product and *showing* it are different jobs. A visitor decides in seconds, and an empty dashboard behind a sign-in wall undersells the work. So the live site gets a showcase mode (`SHOWCASE=true`, only on Render). Every decision still comes from PayTrust's real engines, and sample data is labelled as such.
+
+| Phase | What a visitor gets | Status |
+|---|---|---|
+| A | **Explore the live demo** button: one click, read-only, no sign-up. A rich world: 40 payers, 4 agents (Shopping Assistant, Travel Planner, Grocery Genie, Commute Bot), 15 merchants, 76 policies using every rule type, 13 user budgets | ✅ built and tested (5 new tests, 229 in all); checked in a browser on a local copy |
+| B | **Always-full 24 hours**: when the site wakes up, it replays the hours it slept with realistic traffic (quiet nights, busy evenings), including reviewer approvals and real attacks (fake merchant names, loops, prompt injection, a stolen key) | ⬜ next |
+| C | **Live traffic while someone watches**, and dashboard screenshots in the README and profile | ⬜ |
+
 ## 7. What I need from you
 
 | When | What |

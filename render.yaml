@@ -20,6 +20,8 @@ services:
         value: "1"                    # the free plan has 512 MB
       - key: SEED_DEMO_DATA
         value: "true"                 # demo users, agents and merchants, so the console has something to show
+      - key: SHOWCASE
+        value: "true"                 # public demo: 40 payers, 4 agents, 15 merchants + a one-click read-only login
       - key: DATABASE_URL
         sync: false                   # Neon's connection string (postgresql://...?sslmode=require)
       - key: ADMIN_EMAIL

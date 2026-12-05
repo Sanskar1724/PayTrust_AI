@@ -1,15 +1,33 @@
+import { useQuery } from "@tanstack/react-query";
+import { PlayCircle } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { Button, ErrorNote, Field } from "../components/ui";
+import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
+import type { DemoInfo } from "../lib/types";
 
 export function Login() {
-  const { operator, login } = useAuth();
+  const { operator, login, demoLogin } = useAuth();
   const location = useLocation();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  const [demoBusy, setDemoBusy] = useState(false);
+  const demo = useQuery({ queryKey: ["demo"], queryFn: () => api<DemoInfo>("/v1/auth/demo"), staleTime: Infinity });
+
+  const explore = async () => {
+    setDemoBusy(true);
+    setError(null);
+    try {
+      await demoLogin();
+    } catch (err) {
+      setError(err);
+    } finally {
+      setDemoBusy(false);
+    }
+  };
 
   if (operator) return <Navigate to={(location.state as { from?: string } | null)?.from ?? "/"} replace />;
 
@@ -49,7 +67,25 @@ export function Login() {
         </div>
         <div className="text-xs text-slate-500">Policy → Risk → Decision → Evidence</div>
       </div>
-      <div className="flex items-center justify-center p-6">
+      <div className="flex flex-col items-center justify-center gap-6 p-6">
+        {demo.data?.enabled && (
+          <div className="w-full max-w-sm">
+            <div className="rounded-xl border border-brand-100 bg-brand-50 p-5">
+              <div className="text-sm font-semibold text-slate-900">Explore the live demo</div>
+              <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                A working PayTrust with 40 payers, 4 AI agents and 15 merchants. Every decision comes with its
+                evidence. Read-only, no sign-up.
+              </p>
+              <Button type="button" onClick={explore} loading={demoBusy} className="mt-4 w-full"
+                icon={<PlayCircle className="size-4" />}>
+                Explore the live demo
+              </Button>
+            </div>
+            <div className="mt-6 flex items-center gap-3 text-xs text-slate-400">
+              <span className="h-px flex-1 bg-slate-200" />or sign in as an operator<span className="h-px flex-1 bg-slate-200" />
+            </div>
+          </div>
+        )}
         <form onSubmit={submit} className="w-full max-w-sm space-y-5">
           <div>
             <h2 className="text-xl font-semibold text-slate-900">Sign in</h2>

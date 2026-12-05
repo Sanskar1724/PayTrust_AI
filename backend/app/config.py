@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     ADMIN_EMAIL: str = "admin@paytrust.local"
     ADMIN_PASSWORD: str = "admin12345"
     SEED_DEMO_DATA: bool = True
+    # Public demo instance: a rich sample world and a one-click, read-only visitor login
+    # (services/showcase.py). Off everywhere except the hosted demo.
+    SHOWCASE: bool = False
     # Migrate + bootstrap inside the app on startup. Containers set this to false and run
     # `python -m app.cli init` once before starting workers, so workers never race on it.
     AUTO_MIGRATE: bool = True

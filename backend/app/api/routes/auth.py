@@ -8,11 +8,12 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import _enforce_rate_limit, current_operator, require_role
+from app.config import get_settings
 from app.db import get_session, utcnow
 from app.errors import Conflict, NotFound, Unauthorized, ValidationFailed
 from app.models import Operator, Role
 from app.schemas import LoginIn, OperatorIn, OperatorOut, TokenOut
-from app.services import audit
+from app.services import audit, showcase
 from app.services.security import create_access_token, hash_password, verify_password
 
 router = APIRouter(prefix="/v1", tags=["auth"])
@@ -30,6 +31,23 @@ def login(body: LoginIn, session: Session = Depends(get_session)):
         raise Unauthorized("Incorrect email or password")
     operator.last_login_at = utcnow()
     audit.record(session, operator.email, "OPERATOR_LOGIN", None)
+    return TokenOut(access_token=create_access_token(operator.id, operator.role),
+                    operator=OperatorOut.model_validate(operator))
+
+
+@router.get("/auth/demo", summary="Whether this instance offers a one-click demo login")
+def demo_info():
+    return {"enabled": get_settings().SHOWCASE, "email": showcase.VISITOR_EMAIL}
+
+
+@router.post("/auth/demo", response_model=TokenOut, summary="Sign in as the read-only demo visitor (demo instances)")
+def demo_login(session: Session = Depends(get_session)):
+    if not get_settings().SHOWCASE:
+        raise NotFound("This instance has no demo login")
+    operator = showcase.visitor(session)
+    if not operator.is_active:
+        raise Unauthorized("The demo login is switched off")
+    # Not audited: every visitor clicking the button would bury the real operator events.
     return TokenOut(access_token=create_access_token(operator.id, operator.role),
                     operator=OperatorOut.model_validate(operator))
 

@@ -2,6 +2,12 @@ export type Decision = "ALLOW" | "ASK_USER" | "DENY";
 export type PaymentStatus = "ALLOWED" | "PENDING_APPROVAL" | "APPROVED" | "REJECTED" | "EXPIRED" | "DENIED";
 export type Role = "admin" | "reviewer" | "viewer";
 
+/** GET /v1/auth/demo: whether this instance offers the one-click read-only demo login. */
+export interface DemoInfo {
+  enabled: boolean;
+  email: string;
+}
+
 export interface Operator {
   id: number;
   email: string;
