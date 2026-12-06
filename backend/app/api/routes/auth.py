@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.api.deps import _enforce_rate_limit, current_operator, require_role
+from app.api.deps import current_operator, enforce_login_limit, require_role
 from app.config import get_settings
 from app.db import get_session, utcnow
 from app.errors import Conflict, NotFound, Unauthorized, ValidationFailed
@@ -24,7 +24,7 @@ _DUMMY_HASH = hash_password("timing-equalizer")
 @router.post("/auth/login", response_model=TokenOut)
 def login(body: LoginIn, session: Session = Depends(get_session)):
     email = body.email.lower()
-    _enforce_rate_limit(f"login:{email}")
+    enforce_login_limit(email)
     operator = session.scalar(select(Operator).where(Operator.email == email))
     valid = verify_password(body.password, operator.password_hash if operator else _DUMMY_HASH)
     if operator is None or not valid or not operator.is_active:

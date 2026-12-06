@@ -25,6 +25,7 @@ from app.services.security import api_key_matches, decode_access_token, decode_s
 
 ARENA_KEY_PREFIX = "arena-"  # keys minted by the Agent Arena; their traffic is tagged source=arena
 _limiter: RateLimiter | None = None
+_login_limiter: RateLimiter | None = None
 
 
 def limiter() -> RateLimiter:
@@ -35,15 +36,29 @@ def limiter() -> RateLimiter:
     return _limiter
 
 
+def login_limiter() -> RateLimiter:
+    global _login_limiter
+    if _login_limiter is None:
+        s = get_settings()
+        _login_limiter = RateLimiter(s.LOGIN_RATE_LIMIT_ATTEMPTS, s.LOGIN_RATE_LIMIT_WINDOW_SECONDS, s.REDIS_URL)
+    return _login_limiter
+
+
 def reset_limiter() -> None:
-    global _limiter
-    _limiter = None
+    global _limiter, _login_limiter
+    _limiter = _login_limiter = None
 
 
 def _enforce_rate_limit(key: str) -> None:
     allowed, retry_after = limiter().hit(key)
     if not allowed:
         raise RateLimited("Too many requests", retry_after)
+
+
+def enforce_login_limit(email: str) -> None:
+    allowed, retry_after = login_limiter().hit(f"login:{email}")
+    if not allowed:
+        raise RateLimited("Too many sign-in attempts. Try again later.", retry_after)
 
 
 @dataclass(frozen=True)

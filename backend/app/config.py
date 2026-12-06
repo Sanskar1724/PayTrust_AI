@@ -49,6 +49,10 @@ class Settings(BaseSettings):
     # ── Rate limiting (per API key / per operator) ──
     RATE_LIMIT_REQUESTS: int = 120
     RATE_LIMIT_WINDOW_SECONDS: int = 60
+    # Sign-in attempts per email: far tighter than API traffic, so passwords can't be guessed online.
+    LOGIN_RATE_LIMIT_ATTEMPTS: int = 10
+    LOGIN_RATE_LIMIT_WINDOW_SECONDS: int = 300
+
 
     # ── Payment rules ──
     SPEND_TIMEZONE: str = "Asia/Kolkata"  # "today" for daily limits is computed in this zone
