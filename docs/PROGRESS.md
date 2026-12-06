@@ -34,7 +34,7 @@ It started as a Razorpay Buildathon entry (Track 02, AI Risk Manager). The Build
 | | ② Callback URLs could reach the internal network (SSRF) | ✅ done | `main` |
 | | ③ Approval re-checks the mandate | ✅ done | `main` |
 | | ④ Live feed no longer puts the login token in URLs | ✅ done | `main` |
-| | Full audit 2026-12-06: 8 fixes (sign-in limit, CSP, HSTS, hidden /metrics, cross-agent replay, router upgrade, package floors, CI token) | ✅ built and tested; not committed yet | working tree |
+| | Full audit 2026-12-06: 8 fixes (sign-in limit, CSP, HSTS, hidden /metrics, cross-agent replay, router upgrade, package floors, CI token) | ✅ live since 2026-12-06, CI green | `main` |
 | **CI** | PostgreSQL job was broken since Oct 28; a racing test | ✅ fixed, CI green | `main` |
 | **Demo** | Full simulation for presenting (`demo/`) | ✅ done | `main` |
 | **Repo** | Professional structure: README, CHANGELOG, CONTRIBUTING, SECURITY, `.editorconfig`; old v1 docs and a tracked build cache removed | ✅ done | `main` |
@@ -147,7 +147,7 @@ Already solid (no change): hashed agent keys with timing-safe checks, bcrypt pas
 | 7 | Render's build cache could keep vulnerable `dnspython` / `python-dotenv` | minimum versions in `requirements.txt` (a fresh build: `pip-audit` finds 0) | |
 | 8 | CI's token not limited | `permissions: contents: read` | |
 
-Status: all 246 backend tests and lint pass, console builds. **Not committed or pushed yet.** Not changed on purpose: `/docs` stays public (open API); `--forwarded-allow-ips "*"` is harmless today because nothing uses the client IP, so never build IP limits on it. Your laptop's `.venv` has old packages (python-jose, requests, pip) that the product never imports or ships.
+Status: all 246 backend tests and lint pass, console builds. **Live since 2026-12-06** (7 commits on `v2.7-security`, fast-forwarded into `main` = 69fd424; CI green on SQLite and PostgreSQL). Checked on the live site: CSP, HSTS and Permissions-Policy are sent, `/metrics` answers 404, and the demo console works with no blocked content. Not changed on purpose: `/docs` stays public (open API); `--forwarded-allow-ips "*"` is harmless today because nothing uses the client IP, so never build IP limits on it. Your laptop's `.venv` has old packages (python-jose, requests, pip) that the product never imports or ships.
 
 ## 7. What I need from you
 
