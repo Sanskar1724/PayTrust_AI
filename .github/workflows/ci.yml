@@ -9,6 +9,9 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read  # CI only reads the code; its token can't push, release or change settings
+
 jobs:
   backend:
     name: Backend (${{ matrix.db }})

@@ -12,3 +12,6 @@ pyjwt>=2.9
 bcrypt>=4.2
 prometheus-client>=0.21
 tzdata>=2024.1
+# Security floors for packages the ones above pull in (known vulnerabilities below these versions)
+dnspython>=2.9.2        # via pydantic[email]
+python-dotenv>=1.2.2    # via pydantic-settings
