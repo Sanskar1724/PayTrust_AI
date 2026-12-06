@@ -174,11 +174,17 @@ def gather_context(session: Session, user_id: int, agent_id: int, merchant_id: i
     }
 
 
+def _same_request(payment: Payment, digest: str, key_agent_id: int | None) -> bool:
+    """A retry gets the stored payment back only with the same body AND from the agent that made it, so
+    one agent's key can never read another agent's payment by replaying its request_id."""
+    return payment.body_hash == digest and (key_agent_id is None or payment.agent_id == key_agent_id)
+
+
 def _evaluate_in_session(session: Session, req: PaymentIn, agent_id: int, key_agent_id: int | None,
                          key_id: int | None, source: str, actor: str, digest: str) -> tuple[Payment, bool]:
     existing = session.scalar(select(Payment).where(Payment.request_id == req.request_id))
     if existing is not None:
-        if existing.body_hash != digest:
+        if not _same_request(existing, digest, key_agent_id):
             raise Conflict(f"request_id '{req.request_id}' was already used with a different request body")
         return existing, False
 
@@ -293,7 +299,7 @@ def evaluate_payment(req: PaymentIn, *, key_agent_id: int | None, source: str, a
             payment = session.scalar(select(Payment).where(Payment.request_id == req.request_id))
             if payment is None:
                 raise
-            if payment.body_hash != digest:
+            if not _same_request(payment, digest, key_agent_id):
                 raise Conflict(f"request_id '{req.request_id}' was already used with a different request body") from exc
             created = False
 

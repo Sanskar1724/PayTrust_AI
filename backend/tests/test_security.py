@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from app.api import deps
 from app.config import get_settings
-from tests.conftest import ADMIN
+from tests.conftest import ADMIN, payment
 
 
 def _use(monkeypatch, **env):
@@ -36,3 +36,15 @@ def test_metrics_need_the_token_when_one_is_set(client, monkeypatch):
     assert client.get("/metrics", headers={"Authorization": "Bearer wrong"}).status_code == 404
     ok = client.get("/metrics", headers={"Authorization": "Bearer scrape-me-0123456789"})
     assert ok.status_code == 200 and "paytrust_http_requests_total" in ok.text
+
+
+def test_another_agents_key_cannot_replay_a_request_id(client, admin_headers, agent_key):
+    body = payment()
+    assert client.post("/v1/payments", json=body, headers=agent_key).status_code == 201
+    other = client.post("/v1/agents/2/keys", json={"name": "other"}, headers=admin_headers).json()["key"]
+    # Agent 2 knows agent 1's full request and replays it, naming agent 1: it must not get the payment back.
+    stolen = client.post("/v1/payments", json=body | {"agent_id": 1}, headers={"X-API-Key": other})
+    assert stolen.status_code == 409 and "decision" not in stolen.text
+    # The agent that made the payment still gets its idempotent replay.
+    again = client.post("/v1/payments", json=body, headers=agent_key)
+    assert again.status_code == 200 and again.json()["request_id"] == body["request_id"]
