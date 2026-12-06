@@ -53,6 +53,9 @@ class Settings(BaseSettings):
     LOGIN_RATE_LIMIT_ATTEMPTS: int = 10
     LOGIN_RATE_LIMIT_WINDOW_SECONDS: int = 300
 
+    # ── Prometheus /metrics ──
+    # Set: scrapers send `Authorization: Bearer <token>`. Not set: open in development, hidden in production.
+    METRICS_TOKEN: str | None = None
 
     # ── Payment rules ──
     SPEND_TIMEZONE: str = "Asia/Kolkata"  # "today" for daily limits is computed in this zone

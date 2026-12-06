@@ -37,7 +37,7 @@ With `ENVIRONMENT=production`, startup is refused if `SECRET_KEY` or `ADMIN_PASS
 
 * `GET /health`: the process is up (liveness).
 * `GET /ready`: the database (and Redis) are reachable (readiness). Returns 503 if not.
-* `GET /metrics`: Prometheus metrics (request counts and latency by route, decisions by type, background job outcomes `paytrust_jobs_total{kind,outcome}` with outcome `done` / `retry` / `dead`). Alert on a rising `dead` count.
+* `GET /metrics`: Prometheus metrics (request counts and latency by route, decisions by type, background job outcomes `paytrust_jobs_total{kind,outcome}` with outcome `done` / `retry` / `dead`). Alert on a rising `dead` count. In production it answers only scrapers that send `Authorization: Bearer <METRICS_TOKEN>`; without a `METRICS_TOKEN` it is hidden (404).
 * Logs are JSON lines with a `request_id`. Every response carries an `X-Request-ID` header.
 
 ## Operations

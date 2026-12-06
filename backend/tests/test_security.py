@@ -22,3 +22,17 @@ def test_sign_in_attempts_are_limited_per_email(client, monkeypatch):
     assert blocked.status_code == 429 and int(blocked.headers["Retry-After"]) > 0
     # The limit is per email: another account is unaffected, and normal API traffic keeps its own limit.
     assert client.post("/v1/auth/login", json={"email": "someone@example.com", "password": "x"}).status_code == 401
+
+
+def test_metrics_are_hidden_in_production(client, monkeypatch):
+    assert client.get("/metrics").status_code == 200  # development / tests: open
+    _use(monkeypatch, ENVIRONMENT="production")
+    assert client.get("/metrics").status_code == 404
+
+
+def test_metrics_need_the_token_when_one_is_set(client, monkeypatch):
+    _use(monkeypatch, ENVIRONMENT="production", METRICS_TOKEN="scrape-me-0123456789")
+    assert client.get("/metrics").status_code == 404
+    assert client.get("/metrics", headers={"Authorization": "Bearer wrong"}).status_code == 404
+    ok = client.get("/metrics", headers={"Authorization": "Bearer scrape-me-0123456789"})
+    assert ok.status_code == 200 and "paytrust_http_requests_total" in ok.text
