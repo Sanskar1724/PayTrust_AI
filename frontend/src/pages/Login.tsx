@@ -7,6 +7,11 @@ import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import type { DemoInfo } from "../lib/types";
 
+/** Where to go after sign-in: only a page of this console ("/payments"), never "//evil.com" or "/\evil.com". */
+function onSitePath(from: string | undefined): string {
+  return from && from.startsWith("/") && !from.startsWith("//") && !from.startsWith("/\\") ? from : "/";
+}
+
 export function Login() {
   const { operator, login, demoLogin } = useAuth();
   const location = useLocation();
@@ -29,7 +34,7 @@ export function Login() {
     }
   };
 
-  if (operator) return <Navigate to={(location.state as { from?: string } | null)?.from ?? "/"} replace />;
+  if (operator) return <Navigate to={onSitePath((location.state as { from?: string } | null)?.from)} replace />;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
