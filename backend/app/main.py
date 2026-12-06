@@ -33,6 +33,11 @@ from app.services.security import decode_access_token
 logger = get_logger("app")
 EXPIRY_SWEEP_SECONDS = 30
 FRONTEND_DIST = REPO_DIR / "frontend" / "dist"
+# The console keeps its session token in localStorage, so only its own bundled scripts may run on it:
+# even if text from an agent ever slipped into the page as markup, no script could read the token.
+CONSOLE_CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+               "font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; "
+               "frame-ancestors 'none'")
 
 
 def run_migrations() -> None:
@@ -161,7 +166,10 @@ class RequestContextMiddleware:
                     (b"x-content-type-options", b"nosniff"),
                     (b"referrer-policy", b"no-referrer"),
                     (b"x-frame-options", b"DENY"),
+                    (b"permissions-policy", b"camera=(), microphone=(), geolocation=(), payment=()"),
                 ]
+                if get_settings().ENVIRONMENT == "production":  # served over https: browsers must never use http
+                    extra.append((b"strict-transport-security", b"max-age=31536000; includeSubDomains"))
                 message["headers"] = list(message.get("headers", [])) + extra
             await send(message)
 
@@ -233,7 +241,7 @@ def create_app(manage_schema: bool = True) -> FastAPI:
             candidate = (FRONTEND_DIST / path).resolve()
             if path and candidate.is_file() and FRONTEND_DIST.resolve() in candidate.parents:
                 return FileResponse(candidate)
-            return FileResponse(FRONTEND_DIST / "index.html")
+            return FileResponse(FRONTEND_DIST / "index.html", headers={"Content-Security-Policy": CONSOLE_CSP})
 
     return app
 
