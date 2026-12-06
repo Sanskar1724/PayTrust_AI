@@ -34,6 +34,7 @@ It started as a Razorpay Buildathon entry (Track 02, AI Risk Manager). The Build
 | | ② Callback URLs could reach the internal network (SSRF) | ✅ done | `main` |
 | | ③ Approval re-checks the mandate | ✅ done | `main` |
 | | ④ Live feed no longer puts the login token in URLs | ✅ done | `main` |
+| | Full audit 2026-12-06: 8 fixes (sign-in limit, CSP, HSTS, hidden /metrics, cross-agent replay, router upgrade, package floors, CI token) | ✅ built and tested; not committed yet | working tree |
 | **CI** | PostgreSQL job was broken since Oct 28; a racing test | ✅ fixed, CI green | `main` |
 | **Demo** | Full simulation for presenting (`demo/`) | ✅ done | `main` |
 | **Repo** | Professional structure: README, CHANGELOG, CONTRIBUTING, SECURITY, `.editorconfig`; old v1 docs and a tracked build cache removed | ✅ done | `main` |
@@ -123,11 +124,30 @@ Building a product and *showing* it are different jobs. A visitor decides in sec
 |---|---|---|
 | A | **Explore the live demo** button: one click, read-only, no sign-up. A rich world: 40 payers, 4 agents (Shopping Assistant, Travel Planner, Grocery Genie, Commute Bot), 15 merchants, 76 policies using every rule type, 13 user budgets | ✅ built and tested (5 new tests, 229 in all); checked in a browser on a local copy |
 | B | **Always-full 24 hours**: when the site wakes up, it replays the hours it slept with realistic traffic (quiet nights, busy evenings), including reviewer approvals and real attacks (fake merchant names, loops, prompt injection, a stolen key) | ✅ built and tested (5 new tests, 234 in all). Locally: ~290 payments for a full day in 4 to 8 s, about 57% allowed / 14% asked / 29% denied; a restart adds nothing; sample orders never reach Razorpay; nobody is emailed. Also fixed: the Overview chart's hour labels were in UTC, now local time. **Live since 2026-12-05** (needed `SHOWCASE=true` set by hand in Render's Environment tab): first fill 257 payments in 43.8 s on Neon, so a wake-up after a day or more asleep takes about 45 s longer |
-| C | **Live traffic while someone watches**, and dashboard screenshots in the README and profile | ✅ built and tested (5 new tests, 240 in all). Locally: with the console open, new payments arrived within a minute without a click (165 → 167 allowed in 90 s). Screenshots of the Overview, a blocked attack and the live payments list are in the README and on the GitHub profile |
+| C | **Live traffic while someone watches**, and dashboard screenshots in the README and profile | ✅ built and tested (5 new tests, 240 in all). Locally: with the console open, new payments arrived within a minute without a click (165 → 167 allowed in 90 s). Screenshots of the Overview, a blocked attack and the live payments list are in the README (the profile keeps a plain live-demo link instead). **Live since 2026-12-05** (main 7b7be2f): sample payments arrive at real time on the live site, about one every 1–2 minutes (07:12–07:20 UTC check). A restart within 5 minutes of the last fill writes no fill marker, by design |
 
 Known, not fixed yet: when a browser tab with the live feed closes or reloads, the stream's clean-up logs an error (`aclose(): asynchronous generator is already running`, `insights.py`). Visitors don't see it; it only adds noise to the server log. Older than the showcase work.
 
 Fixed 2026-12-05: the live audit log showed the admin's real email address to demo visitors (their own sign-ins). Read-only accounts on a showcase instance now see real addresses masked (`s***@gmail.com`) in every API response; admins still see everything.
+
+### Full security audit (2026-12-06)
+
+Checked: every route and its role, agent keys, passwords and sessions, approval links, Razorpay webhooks, outbound callbacks (SSRF), input limits, the AI's reach, the console (XSS), git history for leaked keys, Python and npm packages (`pip-audit`, `npm audit`), code patterns (`bandit`), CI, and the live site's headers.
+
+Already solid (no change): hashed agent keys with timing-safe checks, bcrypt passwords, pinned JWT algorithm, one-payment approval links kept out of logs, signed and deduplicated webhooks, SSRF guard with DNS pinning, strict input limits, the AI can't change a decision, no raw HTML in the console, no secret ever committed, production refuses unsafe settings.
+
+| # | Found | Fix | Proof |
+|---|---|---|---|
+| 1 | Sign-in allowed 120 guesses a minute per email | own limit: 10 per email per 5 minutes | test fails on the old code, passes now |
+| 2 | No HSTS on the live site | sent in production | test |
+| 3 | No Content-Security-Policy on the console (token lives in localStorage) | only the console's own scripts may run | test + browser check: every page, charts and live feed work, no CSP errors |
+| 4 | `/metrics` public (decision counts, memory, restart time) | hidden in production unless `METRICS_TOKEN` is set | test |
+| 5 | Another agent's key could get a payment back by replaying its full request | replay only for the agent that made it (409 otherwise) | test fails on the old code |
+| 6 | `react-router` advisories (1 high); after sign-in the console followed any saved path | upgraded to 7.18.7 (`npm audit`: 0); only on-site paths | browser: `//evil.example` sign-in lands on the Overview |
+| 7 | Render's build cache could keep vulnerable `dnspython` / `python-dotenv` | minimum versions in `requirements.txt` (a fresh build: `pip-audit` finds 0) | |
+| 8 | CI's token not limited | `permissions: contents: read` | |
+
+Status: all 246 backend tests and lint pass, console builds. **Not committed or pushed yet.** Not changed on purpose: `/docs` stays public (open API); `--forwarded-allow-ips "*"` is harmless today because nothing uses the client IP, so never build IP limits on it. Your laptop's `.venv` has old packages (python-jose, requests, pip) that the product never imports or ships.
 
 ## 7. What I need from you
 

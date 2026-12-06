@@ -16,6 +16,14 @@ All notable changes to PayTrust. The format follows [Keep a Changelog](https://k
 - The Overview's "Decisions per hour" chart labelled its hours in UTC; it now uses the viewer's local time, like its tooltip.
 - The test suite no longer reads a developer's local `.env`, so real keys or a changed admin password there can't break or leak into tests.
 
+### Security
+- Sign-in has its own, much tighter limit: 10 attempts per email per 5 minutes (`LOGIN_RATE_LIMIT_*`), instead of the 120 per minute API traffic gets.
+- A retried `request_id` returns the stored payment only to the agent that made it; another agent's key gets `409`.
+- The console sends a strict Content-Security-Policy (only its own scripts), production sends HSTS, and every response a Permissions-Policy.
+- `/metrics` is hidden in production unless `METRICS_TOKEN` is set (scrapers then send it as a bearer token).
+- After sign-in the console returns only to its own pages; `react-router-dom` upgraded to 7.18 (advisories GHSA-wrjc-x8rr-h8h6, GHSA-x8j4-g9rr-8j87 and others).
+- Minimum versions for `dnspython` and `python-dotenv` (known vulnerabilities in older ones); CI's token is read-only.
+
 ## [2.3.0] - 2026-11-18
 
 ### Added
